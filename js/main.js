@@ -21,6 +21,10 @@
   const stops = world.stops;
   const player = new Town.Player(world.spawn.x, world.spawn.y);
   const creatures = Town.creatures.spawn(world, mulberry(23));
+  const people = Town.people.spawn(world, mulberry(41), data.townsfolk);
+  const attractions = Town.props.createAttractions(world.scenery, world.sceneryText, mulberry(61));
+  /** Everything that can be petted, greeted or used: creatures, villagers and attractions share one interface (see core.js). */
+  const actors = [...creatures, ...people, ...attractions];
   const particles = new Town.Particles(world, mulberry(5));
   const visited = new Set();
 
@@ -28,11 +32,11 @@
   let state = 'title';
   let started = false;
   let renderer = null;
-  let route = null;            // auto-walk: { points, index, stop?, open?, pet? }
+  let route = null;            // auto-walk: { points, index, stop?, open?, touch? }
   let stuckTime = 0;
   let stepTimer = 0;
   let fanfareTimer = null;
-  let nearTarget = null;       // { stop } or { creature } within reach
+  let nearTarget = null;       // { stop } or { actor } within reach
   const held = new Set();      // KeyboardEvent.code values currently down
   const steer = { x: 0, y: 0 };
 
@@ -58,9 +62,9 @@
     if (stop.kind === 'oracle') audio.oracle();
     const allVisited = visited.size === stops.length;
     if (allVisited && firstTime) fanfareTimer = setTimeout(audio.fanfare, FANFARE_DELAY_MS);
-    ui.openStop(stop, { index: stop.i + 1, total: stops.length, next: stops[stop.i + 1], allVisited }, {
+    ui.openStop(stop, { index: stop.index + 1, total: stops.length, next: stops[stop.index + 1], allVisited }, {
       close: closeDialog,
-      walkNext: () => walkTo(stops[stop.i + 1], true),
+      walkNext: () => walkTo(stops[stop.index + 1], true),
       restart: restartJourney,
       blip: audio.blip
     });
@@ -82,15 +86,13 @@
     renderer.followCamera(player.x, player.y, 0, true);
   }
 
-  function petCreature(creature) {
-    creature.pet();
-    audio.chirp(creature.pitch);
-  }
-
   function interact() {
     if (state !== 'play' || !nearTarget) return;
     if (nearTarget.stop) openStop(nearTarget.stop);
-    else petCreature(nearTarget.creature);
+    else {
+      const said = nearTarget.actor.interact(audio, player);
+      if (said) ui.announce(said);
+    }
   }
 
   /* ---------- auto-walk ---------- */
@@ -117,7 +119,7 @@
   function arrive(finished) {
     route = null;
     if (finished.open && finished.stop) openStop(finished.stop);
-    else if (finished.pet && dist(player, finished.pet) < Town.creatures.PET_RANGE + 12) petCreature(finished.pet);
+    else if (finished.touch && dist(player, finished.touch) < Town.INTERACT_RANGE + 12) finished.touch.interact(audio, player);
   }
 
   /* ---------- input ---------- */
@@ -146,16 +148,17 @@
     held.add(e.code);
   }
 
-  function creatureAt(p) {
-    return creatures.find(c => Math.abs(p.x - c.x) < 8 && Math.abs(p.y - c.bodyY) < 8);
+  /** The actor under a tap. Small ones are a 8px box round their body; big ones (the cafe, the fountain) declare a bigger hitW/hitH. */
+  function actorAt(p) {
+    return actors.find(a => Math.abs(p.x - (a.cx === undefined ? a.x : a.cx)) < (a.hitW || 8) && Math.abs(p.y - a.bodyY) < (a.hitH || 8));
   }
 
   function onTap(clientX, clientY) {
     if (state !== 'play') return;
     ui.closeMap();
     const p = renderer.toWorld(clientX, clientY);
-    const creature = creatureAt(p);
-    if (creature) { startRoute([{ x: creature.x, y: creature.y + 10 }], { pet: creature }); return; }
+    const actor = actorAt(p);
+    if (actor) { startRoute([{ x: actor.x, y: actor.y + 10 }], { touch: actor }); return; }
     const stop = world.stopAt(p.x, p.y);
     if (stop) { walkTo(stop, true); return; }
     if (world.blocked(p.x, p.y)) return;
@@ -216,20 +219,22 @@
 
   function findNearTarget() {
     const stop = world.stopNear(player);
+    const actor = actors.filter(a => a.canInteract(player)).sort((a, b) => dist(a, player) - dist(b, player))[0];
+    // A villager standing in a doorway must stay greetable, so whichever is closer wins.
+    if (stop && actor) return dist(actor, player) < dist(stop.anchor, player) ? { actor } : { stop };
     if (stop) return { stop };
-    const creature = creatures.find(c => c.canBePetBy(player));
-    return creature ? { creature } : null;
+    return actor ? { actor } : null;
   }
 
   function promptText(target) {
     if (!target || route) return null;
     if (target.stop) return `▶ ${target.stop.verb || 'Enter ' + target.stop.sign}  [E]`;
-    return `♥ Pet the ${target.creature.name}  [E]`;
+    return target.actor.prompt;
   }
 
   function update(dt, t) {
     if (state === 'play') updatePlayer(dt); else player.stop();
-    creatures.forEach(c => c.update(dt, world, player));
+    actors.forEach(a => a.update(dt, world, player));
     particles.update(dt, t, player);
     nearTarget = state === 'play' ? findNearTarget() : null;
     ui.showPrompt(promptText(nearTarget));
@@ -241,7 +246,7 @@
     const t = ms / 1000, dt = Math.min(0.05, t - lastTime || 0);
     lastTime = t;
     update(dt, t);
-    if (state !== 'plain') renderer.frame({ t, player, creatures, visited });
+    if (state !== 'plain') renderer.frame({ t, player, actors, visited });
     requestAnimationFrame(loop);
   }
 

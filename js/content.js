@@ -1,107 +1,216 @@
 /* =====================================================================
    EDIT ME. This is the only file you need to change to update the site.
+   The career entries come from the owner's master resume.
 
    The town builds itself from this data:
    - Every entry in `places` becomes one building, in travel order
      (oldest first, so the road ends at your current role). Add an entry
-     and the town grows by a building (and a new row of houses every 3
-     entries). Remove one and it shrinks.
+     and the town grows by a building. Remove one and it shrinks.
    - `kind` picks the look of the building:
-       'work'      houses in cycling colours (gable and cone roofs)
-       'education' purple school with a cone roof
+       'work'      houses in cycling colours, with varied roofs and floors
+       'education' school with a tower or stepped roof
        'project'   flat-roofed workshop with a flag
+       'store'     the scroll shop. Its `scrolls` list is shown as old scrolls
+                   (title, issuer, when, optional seal / note / tags).
      Optional per-entry overrides: wall, roof (hex colours), style
-     ('gable' | 'cone' | 'flat').
+     ('gable' | 'hip' | 'cone' | 'stepped' | 'flat'), w (width in pixels).
    - `sign` is the plaque on the building. Keep it to 9 characters
      (5 for the gate). Longer signs are cut off and a warning is logged.
    - `gate` is the welcome sign at the start; `oracle` is the end of the
      road and holds your contact details.
+   - `townsfolk` gives the villagers their trades and the things they say.
+   - Public site: no phone numbers or home addresses in here.
    ===================================================================== */
 Town.data = {
   name: 'Muhammad Hashim Raza',
   shortName: 'Hashim Raza',
-  tagline: 'Full-stack developer. Ten years of building the web for big brands. Walk the road and see where.',
+  tagline: 'Tech lead and senior software engineer. Twelve years of building the web for big brands. Walk the road and see where.',
 
   gate: {
     sign: 'START',
     title: 'The town gate',
     org: 'Hashim Raza',
-    blurb: 'Welcome, traveller. This town is my career: a JavaScript full-stack developer with over ten years of product, business and consultancy experience, leading teams on digital transformation projects. Each building is a place I studied or worked, oldest first. The road ends at the Oracle, who knows how to reach me.',
+    blurb: 'Welcome, traveller. This town is my career: a tech lead and senior software engineer who has spent twelve years building and leading teams on enterprise web platforms, from banks and insurers to universities, with AEM, React, Next.js and now AI-assisted delivery. Each building is a place I studied or worked, oldest first. The scroll shop holds my certifications. The road ends at the Oracle, who knows how to reach me.',
     points: [
       'Walk with WASD or the arrow keys. On a touch screen, drag to steer or tap to walk.',
       'Stand at a door and press E (or tap the button) to go in.',
-      'Pet the creatures you meet. They like it.',
+      'Greet the villagers and pet the creatures you meet. They like it.',
       'Open MAP at any time to jump to a stop.'
     ]
   },
 
   places: [
-    { kind: 'education', sign: 'UNIMELB', title: 'Master of Information Technology', org: 'University of Melbourne', when: '2015',
-      blurb: 'Where the road starts: a postgraduate degree that turned a developer into a consultant.',
-      points: ['Master of Information Technology, completed 2015.'],
-      tags: ['Information technology'] },
-    { kind: 'work', sign: 'MEDIAMONK', title: 'Full-stack consultant', org: 'MediaMonks', when: '2015 – 2021',
-      blurb: 'Six years estimating and delivering digital transformation projects for global corporate clients.',
+    { kind: 'education', sign: 'UNIMELB', title: 'Master of Information Technology', org: 'The University of Melbourne',
+      blurb: 'Where the road starts: postgraduate study in information technology, specialising in distributed systems.',
+      points: ['Master of Information Technology, in distributed systems.'],
+      tags: ['Information technology', 'Distributed systems'] },
+    { kind: 'education', sign: 'RMIT', title: 'Master of Computer Science', org: 'RMIT University',
+      blurb: 'A second postgraduate degree, this time in computer science.',
+      points: ['Master of Computer Science.'],
+      tags: ['Computer science'] },
+
+    { kind: 'work', sign: 'PETHOME', title: 'Full-stack developer', org: 'PetHomeStay', when: 'Nov 2014 – Nov 2015',
+      blurb: 'The first job: the only developer, building a pet-boarding platform end to end with the founders.',
       points: [
-        'Wrote RFPs and gave new-client presentations to win business.',
-        'Analysed and estimated client implementation projects, then led the teams that delivered them end to end.',
-        'Built components and templates in React, Vue, Angular, JavaScript and AEM.',
-        'Integrated Adobe and Google analytics, and built A/B testing capacity for client marketing teams.'
+        'Hired as the sole developer to build and maintain the online platform, working directly with the founders.',
+        'Built booking flows, search, payments and user dashboards on Ruby on Rails with an AngularJS front end.',
+        'Wrote custom Gulp builders and watchers, and hosted and deployed on Heroku.',
+        'Owned the whole lifecycle: coding, testing, deployment and production support.'
       ],
-      tags: ['React', 'Vue', 'Angular', 'AEM', 'Analytics', 'A/B testing'] },
-    { kind: 'work', sign: 'CAPGEMINI', title: 'Lead full-stack consultant', org: 'Capgemini', when: '2021 – 2022',
-      blurb: 'Estimation and delivery of digital transformation projects for Capgemini corporate clients.',
+      tags: ['Ruby on Rails', 'AngularJS', 'Gulp', 'Heroku'] },
+    { kind: 'work', sign: 'MEDIBANK', title: 'Software engineer', org: 'Medibank', when: 'Oct 2015 – May 2016',
+      blurb: 'Part of the AEM 5.6 to 6.0 upgrade of a national health insurer\u2019s digital platform.',
       points: [
-        'Built RFPs and presented to new clients to win business.',
-        'Gave analysis and estimates on implementation projects, and led teams delivering them end to end.',
-        'Built components and templates with React, JavaScript and AEM.'
+        'Built new templates, dialogs and customer-facing components during the AEM upgrade.',
+        'Made navigation, forms and content modules responsive and fast on desktop and mobile.',
+        'Raised accessibility to WCAG AA+ with semantic HTML, ARIA roles and keyboard navigation.',
+        'Integrated New Relic to spot performance bottlenecks early.'
       ],
-      tags: ['React', 'JavaScript', 'AEM', 'Team lead'] },
-    { kind: 'work', sign: 'RMIT', title: 'Senior React developer', org: 'RMIT University', when: '2021 – 2022 (6 months)',
-      blurb: 'A live orientation-day planner for a whole university intake.',
+      tags: ['AEM', 'HTL', 'Sling Models', 'WCAG', 'New Relic'] },
+    { kind: 'work', sign: 'MEDIAMONK', title: 'Solutions architect and lead engineer', org: 'MediaMonks (formerly BizTech)', when: 'May 2016 – May 2021',
+      blurb: 'Five years across banks, insurers, energy and tourism clients, from NAB to NEOM.',
       points: [
-        'Built the 2021 course orientation day planner with 600 events and over 20,000 live, concurrent viewers.',
-        'Added Google Calendar integration so students could save their schedule.'
+        'NAB (first two years): React transactions component and search in Internet Banking, AEM Forms and calculators on nab.com.au, and the AEM 6.0 to 6.2 migration that cut custom components from 120+ to under 40.',
+        'ANZ: built and maintained GoLang APIs with the security team, and worked on anz.com.au with React, AEM and Redux.',
+        'Adobe work for Cineplex, Cbus, AIA and Origin: Target and Launch, whitelabel AEM Forms, and Adobe Campaign email, push and SMS.',
+        'Partnered with sales on RFPs, pitches and demos, and trained developers as a practice lead.'
       ],
-      tags: ['React', 'GraphQL', 'MongoDB'] },
-    { kind: 'work', sign: 'LEXUS', title: 'Senior full-stack developer', org: 'Lexus', when: '2021 – 2022 (6 months)',
-      blurb: 'A charging integration for Lexus\u2019s electric car journey planner, built from the ground up.',
+      tags: ['AEM', 'React', 'Angular', 'GoLang', 'Adobe Target', 'Adobe Campaign', 'AWS'] },
+    { kind: 'work', sign: 'PRIMEMOT', title: 'Full-stack developer (freelance)', org: 'Prime Motive / RMIT Online', when: 'Jun 2020 – Jun 2021',
+      blurb: 'The orientation platform that served 20,000+ students in a single week.',
       points: [
-        'Built the charging-point integration for the electric vehicle journey planner from scratch.',
-        'Combined Next.js, GraphQL, Sitecore and Google Maps.'
+        'Led the build of RMIT\u2019s Orientation Platform, a React and Next.js app with an events and schedule planner.',
+        'Integrated Prismic CMS, MongoDB and AWS services, with personalised schedules and live event updates.',
+        'Set up CI/CD, Storybook and test coverage, and wrote the handover documentation.'
       ],
-      tags: ['Next.js', 'GraphQL', 'Sitecore', 'Google Maps'] },
-    { kind: 'work', sign: 'CBUS', title: 'Senior front-end AEM developer', org: 'Cbus Super', when: '2022 (6 months, contract)',
-      blurb: 'Contract developer for a new consolidated super form.',
-      points: ['Developed a new consolidated super form with integrations to third-party services.'],
-      tags: ['AEM', 'Front end', 'Integrations'] },
-    { kind: 'work', sign: 'ADELAIDE', title: 'Analytics developer', org: 'University of Adelaide', when: '2022 – 2023 (part-time, contract)',
-      blurb: 'Contractor helping the marketing team test, measure and campaign.',
+      tags: ['React', 'Next.js', 'TypeScript', 'Prismic', 'MongoDB', 'AWS'] },
+    { kind: 'work', sign: 'LEXUS', title: 'Front-end developer', org: 'IE Digital, for Lexus Australia', when: 'Jun 2021 – Oct 2021',
+      blurb: 'A journey planner for Lexus\u2019s electrification launch.',
       points: [
-        'Built A/B tests in Adobe Target from marketing specifications and market segments.',
-        'Configured Adobe Tag Manager and the site data layer to track variables in Adobe Analytics and Google Analytics.',
-        'Created new analytics views in both tools and helped develop new campaigns.'
+        'Built the Journey Planner: Google Maps routes with Chargefox data, showing EV charging stations along the way.',
+        'Added custom logic that widens the search radius so stations within reach appear on longer trips.',
+        'Extended the Lexus UI library and Storybook, with unit and integration tests.'
       ],
-      tags: ['Adobe Target', 'Adobe Analytics', 'Google Analytics', 'Tag Manager'] },
-    { kind: 'work', sign: 'NHP', title: 'Lead full-stack developer', org: 'NHP', when: '2022 – 2024',
-      blurb: 'Consultant hired to design and build the new NHP website.',
+      tags: ['React', 'TypeScript', 'Sitecore', 'Google Maps', 'Chargefox'] },
+    { kind: 'work', sign: 'BYONYKS', title: 'Lead engineer, React Native and AWS (freelance)', org: 'Byonyks', when: '2021 – 2022',
+      blurb: 'A health-tech mobile app for portable dialysis machines.',
       points: [
-        'Set up Storybook with Chromatic and a style-guide library with UI reviews.',
-        'Built components in Next.js with a JSS integration into the Sitecore CMS.',
-        'Integrated back-end APIs and services using Axios and GraphQL.',
-        'Took part in monthly releases, code reviews and requirements estimation.'
+        'Built an event-driven AWS architecture (Lambda, API Gateway, DynamoDB) for IoT medical devices.',
+        'Built React Native screens for real-time monitoring and patient dashboards.',
+        'Secured patient and admin sign-in with Auth0, and worked with hardware engineers on device-to-cloud connectivity.'
       ],
-      tags: ['Next.js', 'Sitecore JSS', 'GraphQL', 'Storybook'] },
-    { kind: 'work', sign: 'AICD', title: 'Senior AEM front-end developer', org: 'AICD', when: '2023 \u2013 present',
-      blurb: 'Design and development of the AICD website and its connected systems. This is the end of the road, so far.',
+      tags: ['React Native', 'AWS Lambda', 'DynamoDB', 'IoT', 'Auth0'] },
+    { kind: 'work', sign: 'CAPGEMINI', title: 'Practice lead and front-end solutions lead', org: 'Capgemini', when: 'Oct 2021 – Jul 2022',
+      blurb: 'Led the front-end team across several enterprise AEM builds, and built the front-end practice.',
       points: [
-        'Built a new course search and list experience that increased AICD revenue by 85% over the previous version.',
-        'Decoupled and updated the whole purchase flow, cutting 11 API calls per page down to 2.',
-        'Designed and developed new components and integrations across the site.',
-        'Took part in monthly releases, code reviews and requirements estimation.'
+        'Led the Aware Super website revamp: WCAG AA+ throughout, and Lighthouse up from 68 to 99.',
+        'Managed a team of 5, set standards, ran releases, and took part in hiring and mentoring.',
+        'Built custom AEM components with Sling Models, dialogs and Java unit tests, plus Dispatcher IP rules.',
+        'Introduced Storybook, and built pre-sales demos and proofs of concept for pitches.'
       ],
-      tags: ['AEM', 'JavaScript', 'APIs', 'Performance'] }
+      tags: ['AEM', 'HTL', 'React', 'Storybook', 'Team lead', 'WCAG'] },
+    { kind: 'work', sign: 'NHP', title: 'Lead front-end engineer (contract)', org: 'NHP', when: 'Aug 2022 – Aug 2024',
+      blurb: 'The rebuild of a B2B ecommerce platform, from Sitecore SXA to a headless Next.js front end.',
+      points: [
+        'Led the migration from Sitecore SXA to Next.js with Sitecore JSS, switching users over page by page with feature flags.',
+        'Set up TypeScript, Storybook, Chromatic, ESLint and Husky from the start, and built a design system.',
+        'Built the multi-step checkout, product listings with filtering, product pages with thousands of attributes, and an API-driven search with autocomplete.',
+        'Mentored developers, and added New Relic dashboards for API and Core Web Vitals tracking.'
+      ],
+      tags: ['Next.js', 'TypeScript', 'Sitecore JSS', 'GraphQL', 'Storybook', 'Chromatic'] },
+    { kind: 'work', sign: 'ADELAIDE', title: 'React and MarTech developer (freelance)', org: 'University of Adelaide', when: 'Sep 2022 – Jun 2023',
+      blurb: 'Helped a marketing team test, measure and campaign.',
+      points: [
+        'Designed and ran A/B tests in Adobe Target to improve journeys and conversion.',
+        'Configured Adobe Launch and data layers feeding Google Analytics and Adobe Analytics.',
+        'Built custom analytics dashboards so stakeholders could follow campaign KPIs.'
+      ],
+      tags: ['React', 'Adobe Target', 'Adobe Launch', 'Adobe Analytics', 'Google Analytics'] },
+    { kind: 'work', sign: 'AICD', title: 'Lead engineer and solutions architect', org: 'Australian Institute of Company Directors', when: 'Mar 2023 – Oct 2024',
+      blurb: 'A hybrid AEM and Vue.js platform that modernised the member experience.',
+      points: [
+        'Rebuilt a 9-page checkout with Stripe, caching so buyers could resume later, and cut API calls from 9 to 2 per page.',
+        'Added PayPal checkout flows, and a course filter by location, type, name, duration and cost, with tracked marketing links.',
+        'Connected MuleSoft APIs, and implemented Adobe Target and Adobe Launch.',
+        'Introduced Storybook, coding standards, Husky commit hooks and code reviews, and lifted accessibility to WCAG AA+.'
+      ],
+      tags: ['AEM', 'Vue.js', 'Stripe', 'MuleSoft', 'Adobe Target', 'Storybook'] },
+    { kind: 'work', sign: 'ANGLEAUTO', title: 'Lead engineer (contract)', org: 'Angle Auto', when: 'Oct 2024 – Mar 2025',
+      blurb: 'The customer portal for car-loan credit applications.',
+      points: [
+        'Led the front-end team on a multi-stage onboarding journey: Auth0, MuleSoft APIs, KYC checks, then document generation returned over a WebSocket channel.',
+        'Reworked parts of the design that did not survive real Auth0, pub/sub and payload behaviour.',
+        'Delivered the loan and repayments dashboard in Next.js, and advised back-end developers on API contracts.'
+      ],
+      tags: ['Next.js', 'TypeScript', 'Azure', 'Auth0', 'MuleSoft'] },
+    { kind: 'work', sign: 'UNISUPER', title: 'Sitecore and Angular developer', org: 'Infosys, for UniSuper', when: 'Nov 2024 – Feb 2025',
+      blurb: 'Member-portal forms and fixes for a superannuation fund.',
+      points: [
+        'Delivered Sitecore forms and customisations for the member portal.',
+        'Enhanced Angular front-end features with responsive design and WCAG accessibility.',
+        'Triaged production issues with stakeholders and supported releases and handover.'
+      ],
+      tags: ['Sitecore', 'Angular', 'TypeScript', 'WCAG'] },
+    { kind: 'work', sign: 'ADOBE', title: 'Tech lead and senior software engineer (contract)', org: 'Adobe, for AGL', when: 'Feb 2025 – Sep 2025',
+      blurb: 'Enterprise AEM delivery for AGL, plus contributions to Adobe\u2019s own Edge Delivery practice.',
+      points: [
+        'Built a custom AEM Component Builder CLI that scaffolds component files from markdown specs, and showed it at Adobe knowledge-sharing sessions.',
+        'Delivered AEM components to AAA accessibility with strong performance.',
+        'Built reusable Edge Delivery components (Timeline, Carousel) and set documentation standards.',
+        'Reviewed CVs, interviewed contractor candidates, and mentored the team in code reviews.'
+      ],
+      tags: ['AEM', 'Edge Delivery Services', 'Java', 'TypeScript', 'WCAG AAA', 'CLI tooling'] },
+    { kind: 'work', sign: 'INFOSYS', title: 'Senior principal', org: 'Infosys Consulting, for Westpac', when: 'Dec 2025 – present',
+      blurb: 'Leading the rebuild of Westpac\u2019s digital experience on AEM Edge Delivery Services. The new site went live on 21 August 2026.',
+      points: [
+        'Lead the front-end team: built it from the ground up, onshore and offshore, and own technical direction, delivery and quality.',
+        'Built Westpac\u2019s AI-assisted site search on Google Vertex AI, live sitewide, plus the observability layer with Datadog and New Relic.',
+        'Pioneered an AI tooling offering that turns requirements into reviewed, accessible, Storybook-documented EDS blocks in one or two commands.',
+        'Built Site Forge, a presales tool that rebuilds a prospect\u2019s website as a live, editable EDS demo in hours.',
+        'Built Gridline and Accessline, Chrome tools for checking pages against the Figma grid and auditing accessibility.',
+        'Lead technical presales: RFPs, demos, client presentations and contract engagement.'
+      ],
+      tags: ['AEM', 'Edge Delivery Services', 'Vertex AI', 'AI agents', 'Datadog', 'Presales', 'Leadership'] },
+
+    { kind: 'store', sign: 'SCROLLS', title: 'The Scroll Shop', org: 'Certifications',
+      blurb: 'Every certification, kept as an old scroll. Pick one to unroll it.',
+      scrolls: [
+        { title: 'Adobe Certified Professional: AEM Architect', issuer: 'Adobe', when: '2025', seal: 'Ad',
+          tags: ['AEM', 'Architecture'] },
+        { title: 'AWS Certified Solutions Architect: Associate', issuer: 'Amazon Web Services', when: 'September 2026', seal: 'AWS',
+          tags: ['AWS', 'Architecture'] },
+        { title: 'AWS Certified Generative AI Developer: Professional', issuer: 'Amazon Web Services', when: 'October 2026', seal: 'AWS',
+          note: 'Backed by hands-on Amazon Bedrock agent work across text, image-recognition and voice.',
+          tags: ['AWS', 'Generative AI', 'Amazon Bedrock'] }
+      ] }
   ],
+
+  /* Villagers: each one is given a trade in turn, and says a random line when greeted. */
+  townsfolk: {
+    roles: ['Baker', 'Courier', 'Scribe', 'Lamplighter', 'Gardener', 'Fisher', 'Bard', 'Cartographer', 'Miller', 'Traveller'],
+    lines: [
+      'Lovely dusk for a walk.',
+      'Have you met the Oracle yet?',
+      'Every building is a chapter. Start at the schools.',
+      'Mind the Blobbits. They bounce.',
+      'The scroll shop has the shiniest certificates.',
+      'Press E on the little creatures. They like it.',
+      'The road is long, but the lamps are lit.',
+      'Hashim\u2019s town never sleeps.'
+    ]
+  },
+
+  /* The things to do around town. `prompt` is the button label; a random `line` is spoken when you use it.
+     The cafe's `sign` is painted on its plaque (9 characters at most). */
+  scenery: {
+    fountain: { prompt: 'Toss a coin in the fountain', lines: ['Plink! You make a wish.', 'The coin sinks. Good luck is on its way.', 'The water glitters back at you.'] },
+    campfire: { prompt: 'Warm your hands', lines: ['The fire crackles and leaps up.', 'Cosy. Stay a while.', 'Someone left marshmallows. Gone already.'] },
+    swing: { prompt: 'Push the swing', lines: ['Wheee!', 'Higher! Higher!', 'The swing creaks happily.'] },
+    cafe: { sign: 'CAFE', prompt: 'Order a coffee', lines: ['One flat white, coming up.', 'Extra hot. Enjoy!', 'The barista nods. Fresh beans today.'] },
+    market: { prompt: 'Browse the flea market', lines: ['Old records, odd lamps and a very loud parrot.', 'Apples, three for a coin.', 'Nothing here is for sale. Look as long as you like.', 'A teapot with a map painted on it. Curious.'] },
+    bonfire: { prompt: 'Warm your hands at the bonfire', lines: ['The bonfire roars. Everyone leans in.', 'Someone is telling a story. You missed the start.', 'Sparks climb into the dusk.'] },
+    scarecrow: { prompt: 'Greet the scarecrow', lines: ['...', 'The scarecrow says nothing. The crows approve.', 'A crow lands on its hat and nods.'] }
+  },
 
   oracle: {
     lines: [

@@ -1,6 +1,6 @@
 # RPG portfolio
 
-A pixel-art RPG portfolio. You play a glowing spirit who walks a small town at dusk. Each building is a chapter of a career or education, creatures wander the streets, chiptune music plays, and the road ends at the Oracle, who holds the contact details.
+A pixel-art RPG portfolio. You play a glowing spirit who walks a small town at dusk. Each building is a chapter of a career or education, villagers and creatures wander the streets, there is a cafe, a flea market round a bonfire, a fountain, a playground, a campfire and farm fields to find, chiptune music plays, and the road ends at the Oracle, who holds the contact details.
 
 Plain HTML, CSS and JavaScript. No build step, no dependencies.
 
@@ -17,14 +17,14 @@ Opening `index.html` straight from disk also works in most browsers, but a serve
 
 ## Edit the content
 
-Everything visitors read lives in [`js/content.js`](js/content.js). Each entry in `places` becomes one building, in travel order (oldest first, so the road ends at the current role). Add an entry and the town grows; every third entry starts a new row. See the comment at the top of that file for the fields.
+Everything visitors read lives in [`js/content.js`](js/content.js). Each entry in `places` becomes one building, in travel order (oldest first, so the road ends at the current role). Add an entry and the town grows; up to four buildings stand in each row, spread evenly. Entries can be `work`, `education`, `project` or `store` (the scroll shop, which shows its `scrolls` as old scrolls you unroll). The same file holds the villagers' trades and lines (`townsfolk`) and what the cafe, fountain, campfire and other attractions say (`scenery`). See the comment at the top of that file for the fields.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | WASD / arrow keys | Walk |
-| E (or Enter / Space) | Enter a door, pet a creature |
+| E (or Enter / Space) | Enter a door, pet a creature, greet a villager, use an attraction (toss a coin, warm your hands, push the swing) |
 | Tap or click the ground | Walk there; tap a building to walk to its door |
 | Drag (touch or mouse) | Steer like a joystick |
 | MAP | Fast travel to any stop |
@@ -43,8 +43,14 @@ GitHub Pages, from the `main` branch, root folder. `.nojekyll` is included. For 
 | `js/core.js` | `Town` namespace, safe storage, user preferences |
 | `js/content.js` | All text and contact details |
 | `js/gfx.js` | Pixel drawing and math helpers |
-| `js/layout.js` | Builds the road, buildings, trees, lights and collision from the content |
-| `js/art.js` | Paints the static world once into an offscreen canvas |
+| `js/roofs.js` | Roof shapes, shared by the layout (chimneys) and the painter |
+| `js/design.js` | What each building looks like: size, floors, roof, colours, trim |
+| `js/scenery.js` | Where the cafe, market, fountain, playground, campfire, fields, benches and gap props go |
+| `js/layout.js` | Where things go: rows, road, windows, chimneys, lamps, trees and collision |
+| `js/buildings.js` | Paints the houses, shops, gate and Oracle |
+| `js/props.js` | Paints the scenery, and runs the attractions you can use |
+| `js/people.js` | The villagers |
+| `js/art.js` | Paints the ground, road and pond, then calls the painters above, once, into an offscreen canvas |
 | `js/renderer.js`, `js/particles.js` | Per-frame drawing, dusk lighting, effects |
 | `js/creatures.js`, `js/player.js` | The actors |
 | `js/audio.js` | Synthesised music and sound effects (Web Audio) |

@@ -59,5 +59,33 @@ Town.gfx = (() => {
     return canvas;
   }
 
-  return { clamp, dist, mulberry, px, disc, ell, shade, spriteFrom };
+  const SPEECH_FONT = '8px "Press Start 2P", monospace';
+  const SPEECH_CHAR_WIDTH = 8;
+  const SPEECH_LINE_HEIGHT = 11;
+
+  /** Greedy word wrap into lines of at most `width` characters. */
+  function wrapText(text, width) {
+    const lines = [];
+    let line = '';
+    text.split(' ').forEach(word => {
+      if (line && (line + ' ' + word).length > width) { lines.push(line); line = word; }
+      else line = line ? line + ' ' + word : word;
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  /** A parchment speech bubble centred on screen x `sx`, its tail tip at screen y `tailY`. Text needs the pixel font loaded. */
+  function speechBubble(c, sx, tailY, lines) {
+    const widest = Math.max(...lines.map(l => l.length));
+    const w = widest * SPEECH_CHAR_WIDTH + 10, h = lines.length * SPEECH_LINE_HEIGHT + 6;
+    const left = sx - Math.round(w / 2);
+    px(c, left - 2, tailY - h - 2, w + 4, h + 4, '#12082a');
+    px(c, left, tailY - h, w, h, '#f4e8c8');
+    px(c, sx - 2, tailY + 2, 4, 2, '#12082a'); px(c, sx - 1, tailY, 2, 2, '#f4e8c8');
+    c.font = SPEECH_FONT; c.textBaseline = 'top'; c.fillStyle = '#2a1d3a';
+    lines.forEach((line, i) => c.fillText(line, left + 5, tailY - h + 4 + i * SPEECH_LINE_HEIGHT));
+  }
+
+  return { clamp, dist, mulberry, px, disc, ell, shade, spriteFrom, wrapText, speechBubble };
 })();

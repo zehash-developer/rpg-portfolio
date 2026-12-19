@@ -1,38 +1,86 @@
 /* Turns the content data into a town: road, buildings, trees, lamps and collision.
-   The town is a switchback. Houses sit in rows of three along the road,
-   the road turns at the end of each row, and the Oracle waits at the very end. */
+   The town is a switchback. Buildings stand shoulder to shoulder along the road, the road
+   turns at the end of each row, and the Oracle waits at the very end. What each building
+   looks like is decided in design.js; this file only decides where things go. */
 Town.buildWorld = function buildWorld(data) {
   const { clamp, mulberry } = Town.gfx;
   const rnd = mulberry(7);
+  const gapRoll = mulberry(53);
+  const design = Town.design.createDesigner(31);
 
-  const COLS = 3;
-  const SPACING = 170;
-  const MARGIN = 150;
-  const ROW_GAP = 190;
+  const MAX_PER_ROW = 4;
+  const GAP_MIN = 10, GAP_SPREAD = 12;      // pixels between neighbours; below 10 their collision boxes would merge
+  const POCKET_CHANCE = 0.25, POCKET_GAP = 30;
+  const YARD_PAD = 18, YARD_MIN = 76;       // empty stretch beside a row's last building: gap to it, and the narrowest worth using
+  const ORACLE_FORECOURT = 90;              // land below the last road: the Oracle's own space
+  const COUNTRYSIDE_DEPTH = 130;            // open land below that, where the farm fields can go
+  const SIDE_MARGIN = 70;                   // world edge to the first building: room for the road to turn
+  const GATE_X = 62, GATE_SPACE = 28;       // the gate stands left of the first building on row 0
+  const MIN_WORLD_WIDTH = 460;              // keeps the oracle clear of the pond even in a tiny town
   const ROAD_PAD = 45;
-  const FIRST_ROAD_Y = 190;
+  const ROAD_RADIUS = 13;                   // half the painted road width; art.js draws the road with discs this big
+  const DOOR_SETBACK = 20;                  // a building's base sits this far above the road centre line
+  const ROW_CLEARANCE = 12;                 // air between the tallest roof and the road above it
+  /* Rows are spaced so the tallest building design.js can produce still clears the road above it. */
+  const ROW_GAP = Town.design.MAX_FACADE_HEIGHT + DOOR_SETBACK + ROAD_RADIUS + ROW_CLEARANCE;
+  const FIRST_ROAD_Y = ROW_GAP;             // the same headroom above the first row of buildings
   const MAX_SIGN = 9;
   const DOOR_REACH = 20;
   const ORACLE_REACH = 30;
-
-  const WORK_STYLES = [
-    { wall: '#c98a5b', roof: '#a63d4a', style: 'gable' },
-    { wall: '#7e9bb8', roof: '#3d4f88', style: 'gable' },
-    { wall: '#b9a56a', roof: '#4f8a5e', style: 'cone' },
-    { wall: '#a77ab5', roof: '#e0813f', style: 'gable' }
-  ];
-  const KIND_STYLES = {
-    education: { wall: '#8a6fa8', roof: '#5a3f7d', style: 'cone' },
-    project: { wall: '#d8c7a0', roof: '#2f7d7a', style: 'flat' }
-  };
+  const GROUND_WINDOW_OFFSET = [22, 34];    // [min, max] distance of a ground-floor window from the door line
+  const UPPER_WINDOW_SPACING = 28;          // widest gap between the centres of neighbouring upper-floor windows
+  const TOWER_WINDOW_OFFSET = 10;           // a tower's two windows sit this far either side of its centre (panes 14px wide with frame)
+  const UPPER_WINDOW_WALL_MARGIN = 10;      // keeps the outer pane (7px from its centre) clear of the wall's shaded edge
+  const CHIMNEY_HEIGHT = 12;
+  const LAMP_SPACING = 16;                  // road points between lamps, about 100px
+  const LAMP_HEAD_HEIGHT = 17;              // the bulb sits this far above the lamp's base
+  const LAMP_ROAD_CLEARANCE = 17;           // road radius (13) plus a margin: neither base nor bulb may overlap the road
+  const LAMP_OFFSETS = { from: 18, to: 46, step: 2 };
 
   const places = data.places || [];
-  const rows = Math.max(1, Math.ceil(places.length / COLS));
-  const W = MARGIN * 2 + (COLS - 1) * SPACING;
+  places.forEach(place => {
+    if (place.sign && place.sign.length > MAX_SIGN) console.warn(`Sign "${place.sign}" is longer than ${MAX_SIGN} characters and will be cut off.`);
+  });
+  const looks = places.map(place => design(place));
+
+  /* ---- rows: spread the places evenly so the last row is never a lone building ---- */
+  const rowCount = Math.max(1, Math.ceil(places.length / MAX_PER_ROW));
+  const rows = [];
+  let next = 0;
+  for (let r = 0; r < rowCount; r++) {
+    const size = Math.floor(places.length / rowCount) + (r < places.length % rowCount ? 1 : 0);
+    rows.push(Array.from({ length: size }, () => next++));
+  }
+  /* Mostly narrow gaps; now and then a wider pocket with room for a well, cart or garden (see scenery.js).
+     Whole pixels keep the world width an integer. */
+  const rollGap = () => (gapRoll() < POCKET_CHANCE ? POCKET_GAP : GAP_MIN + Math.round(gapRoll() * GAP_SPREAD));
+  const gaps = rows.map(row => row.slice(1).map(rollGap));
+  const rowWidth = (row, r) => row.reduce((sum, i) => sum + looks[i].w, 0) + gaps[r].reduce((sum, g) => sum + g, 0);
+
+  const W = Math.max(MIN_WORLD_WIDTH, ...rows.map((row, r) => rowWidth(row, r) + 2 * SIDE_MARGIN + (r === 0 ? GATE_SPACE : 0)));
   const roadY = row => FIRST_ROAD_Y + row * ROW_GAP;
-  const finalY = roadY(rows);
-  const H = finalY + 90;
+  const finalY = roadY(rowCount);
+  const H = finalY + ORACLE_FORECOURT + COUNTRYSIDE_DEPTH;
   const rowDir = row => (row % 2 === 0 ? 1 : -1);
+
+  /* Each place's centre x and row. East-bound rows grow from the left edge, west-bound from the right. */
+  const slots = [];
+  const gapSpots = [];     // the space between neighbouring buildings: { x (centre), w, b (base y) }
+  const yards = [];        // the empty stretch beside each row's last building: { x0, x1, b }
+  rows.forEach((row, r) => {
+    const east = rowDir(r) > 0, dir = east ? 1 : -1, b = roadY(r) - DOOR_SETBACK;
+    let edge = east ? SIDE_MARGIN + (r === 0 ? GATE_SPACE : 0) : W - SIDE_MARGIN;
+    row.forEach((placeIndex, i) => {
+      const { w } = looks[placeIndex];
+      const gap = gaps[r][i] || 0;
+      slots[placeIndex] = { x: Math.round(edge + dir * w / 2), row: r };
+      edge += dir * (w + gap);
+      if (gap) gapSpots.push({ x: Math.round(edge - dir * gap / 2), w: gap, b, pocket: gap === POCKET_GAP });
+    });
+    if (!row.length) return;
+    const x0 = east ? edge + YARD_PAD : SIDE_MARGIN, x1 = east ? W - SIDE_MARGIN : edge - YARD_PAD;
+    if (x1 - x0 >= YARD_MIN) yards.push({ x0, x1, b });
+  });
 
   /* ---- road: a list of points the spirit can auto-walk along ---- */
   const road = [];
@@ -45,7 +93,7 @@ Town.buildWorld = function buildWorld(data) {
     for (let y = y0; y <= y1; y += 6) road.push({ x: x + 5 * Math.sin(y / 70), y });
   };
   let endX = ROAD_PAD;
-  for (let r = 0; r < rows; r++) {
+  for (let r = 0; r < rowCount; r++) {
     const east = rowDir(r) > 0;
     const startX = east ? ROAD_PAD : W - ROAD_PAD;
     endX = east ? W - ROAD_PAD : ROAD_PAD;
@@ -71,13 +119,19 @@ Town.buildWorld = function buildWorld(data) {
     return Math.sqrt(bestD);
   };
 
-  /* ---- stops: gate, one building per place, oracle ---- */
+  /* ---- stops: gate, one building per place, oracle ----
+     A stop is a merge of three owners' fields, listed here because nothing else does:
+       content.js   kind, sign, title, org, when, blurb, points, tags, scrolls (and any override)
+       design.js    kind (corrected), w, storeys, style, wallH, roofH, wall, roof, texture,
+                    doorColor, awning, shutters, flowers          (buildings only)
+       layout.js    id, index, x, b (base y), windows, chimney, rect (collision box), anchor
+                    (where the spirit stands at the door), markerY; the oracle also gets braziers, orb
+     buildings.js reads them all, so adding a field means adding it in one of these three places. */
   const stops = [];
   stops.push(Object.assign({}, data.gate, {
     id: 'gate', kind: 'gate', verb: 'Read the sign',
-    x: 75, b: roadY(0) - 18, w: 30
+    x: GATE_X, b: roadY(0) - 18, w: 30
   }));
-  let workCount = 0;
   const usedIds = new Set(['gate', 'oracle']);
   const makeId = (place, n) => {
     const base = place.id || String(place.sign || place.title || 'place').toLowerCase().replace(/\W+/g, '-');
@@ -86,14 +140,7 @@ Town.buildWorld = function buildWorld(data) {
     return id;
   };
   places.forEach((place, n) => {
-    if (place.sign && place.sign.length > MAX_SIGN) console.warn(`Sign "${place.sign}" is longer than ${MAX_SIGN} characters and will be cut off.`);
-    if (!KIND_STYLES[place.kind] && place.kind !== 'work') console.warn(`Unknown kind "${place.kind}" on "${place.title}"; drawing it as a work building.`);
-    const row = Math.floor(n / COLS), col = n % COLS;
-    const x = rowDir(row) > 0 ? MARGIN + col * SPACING : W - MARGIN - col * SPACING;
-    const defaults = place.kind === 'work'
-      ? WORK_STYLES[workCount++ % WORK_STYLES.length]
-      : KIND_STYLES[place.kind] || WORK_STYLES[0];
-    stops.push(Object.assign({ id: makeId(place, n), w: 84 }, defaults, place, { x, b: roadY(row) - 20 }));
+    stops.push(Object.assign({ id: makeId(place, n) }, place, looks[n], { x: slots[n].x, b: roadY(slots[n].row) - DOOR_SETBACK }));
   });
   stops.push(Object.assign({}, data.oracle, {
     id: 'oracle', kind: 'oracle', sign: 'ORACLE', verb: 'Approach the Oracle',
@@ -101,25 +148,61 @@ Town.buildWorld = function buildWorld(data) {
     x: W / 2, b: finalY - 18, w: 150
   }));
 
+  /* ---- footprints, windows and chimneys ---- */
+  /** Top-left corners of the 10x10 window panes: ground floor beside the door, then the upper floor. */
+  function windowSpots(s) {
+    const spots = [];
+    const groundY = s.b - Town.design.GROUND_WINDOW_RISE;
+    const offset = clamp(s.w / 2 - 14, GROUND_WINDOW_OFFSET[0], GROUND_WINDOW_OFFSET[1]);
+    if (s.w >= Town.design.NARROW_WIDTH) [-offset, offset].forEach(dx => spots.push({ x: s.x + dx - 5, y: groundY }));
+    const { NARROW_WIDTH, WIDE_WIDTH, FLOOR_RISE } = Town.design;
+    /* Towers (narrow walls) get a pair of windows on every upper floor. Any wider two-floor building gets a row
+       of three on its upper floor; taller buildings get three only when wide, otherwise two. */
+    const spacing = Math.min(UPPER_WINDOW_SPACING, s.w / 2 - UPPER_WINDOW_WALL_MARGIN);
+    const row = [-spacing, 0, spacing];
+    const pairAt = dx => [-dx, dx];
+    const columns = s.w < NARROW_WIDTH ? pairAt(TOWER_WINDOW_OFFSET)
+      : s.storeys === 2 || s.w >= WIDE_WIDTH ? row
+      : pairAt(offset);
+    for (let floor = 1; floor < s.storeys; floor++) {
+      columns.forEach(dx => spots.push({ x: s.x + dx - 5, y: groundY - FLOOR_RISE * floor }));
+    }
+    return spots;
+  }
+
+  /** Stands a chimney on the roof slope, alternating sides so a street doesn't look stamped. */
+  function chimneyFor(s, n) {
+    const side = n % 2 ? 1 : -1;
+    const dx = Math.round(side * (s.w / 2) * (0.35 + ((n * 7) % 5) * 0.1));
+    const row = Town.roofs.surfaceRow(s.style, s.w, s.roofH, dx);
+    const baseY = Town.roofs.rowY(s.b - s.wallH, s.roofH, row) + 2;   // sunk 2px into the slope so it doesn't float
+    return { x: s.x + dx, baseY, topY: baseY - CHIMNEY_HEIGHT };
+  }
+
   const solids = [];
+  const chimneys = [];
   stops.forEach((s, i) => {
-    s.i = i;
+    s.index = i;
     if (s.kind === 'oracle') { s.wallH = 60; s.roofH = 34; }
     else if (s.kind === 'gate') { s.wallH = 34; s.roofH = 0; }
-    else { s.wallH = 46; s.roofH = s.style === 'flat' ? 10 : 24; }
+    else {
+      s.windows = windowSpots(s);
+      if (s.kind !== 'store' && Town.roofs.hasChimney(s.style)) {
+        s.chimney = chimneyFor(s, i);
+        chimneys.push({ x: s.chimney.x, y: s.chimney.topY - 4 });
+      }
+    }
     const halfW = s.w / 2 + (s.kind === 'gate' ? 2 : 5);
     s.rect = { x0: s.x - halfW, x1: s.x + halfW, y0: s.b - s.wallH - s.roofH - (s.kind === 'oracle' ? 10 : 4), y1: s.b };
-    s.roadIndex = nearestRoadIndex(s.x, s.b + 14);
     s.anchor = { x: s.x, y: s.b + (s.kind === 'oracle' ? 16 : 13) };
     s.markerY = s.rect.y0 - 10;
     solids.push(s.rect);
   });
 
-  /* ---- lights, chimneys, and the oracle's orb and braziers, as plain data ---- */
+  /* ---- lights: the oracle's orb and braziers, the gate, and every lit window ---- */
   const lights = [];
-  const chimneys = [];
   stops.forEach(s => {
-    const x0 = s.x - s.w / 2, top = s.b - s.wallH;
+    const x0 = s.x - s.w / 2;
     if (s.kind === 'gate') {
       [s.x - 12, s.x + 14].forEach(lx => lights.push({ x: lx, y: s.b - 36, r: 30, col: '126,231,245', a: 0.4 }));
     } else if (s.kind === 'oracle') {
@@ -129,23 +212,30 @@ Town.buildWorld = function buildWorld(data) {
       lights.push({ x: s.x, y: s.b - 100, r: 90, col: '126,231,245', a: 0.6 });
       s.braziers.forEach(br => lights.push({ x: br.x, y: br.y - 2, r: 40, col: '255,150,60', a: 0.6, flicker: true }));
     } else {
-      if (s.style !== 'flat') chimneys.push({ x: x0 + s.w - 13, y: top - s.roofH - 9 });
-      [x0 + 10, x0 + s.w - 20].forEach(wx => lights.push({ x: wx + 5, y: top + 26, r: 26, col: '255,200,110', a: 0.5 }));
+      s.windows.forEach(spot => lights.push({ x: spot.x + 5, y: spot.y + 5, r: 24, col: '255,200,110', a: 0.45 }));
     }
   });
 
   /* ---- pond sits beside the oracle, opposite the last road turn ---- */
-  const lastRowEast = rowDir(rows - 1) > 0;
-  const pond = { x: lastRowEast ? 110 : W - 110, y: roadY(rows - 1) + 105, rx: 48, ry: 20 };
+  const lastRowEast = rowDir(rowCount - 1) > 0;
+  const pond = { x: lastRowEast ? 110 : W - 110, y: roadY(rowCount - 1) + 105, rx: 48, ry: 20 };
+  const inPondArea = (x, y, pad) => ((x - pond.x) / (pond.rx + pad)) ** 2 + ((y - pond.y) / (pond.ry + pad)) ** 2 < 1;
+
+  /* ---- scenery: fountain, cafe, fields, benches and the rest. Placement only; props.js paints it. ---- */
+  const scenery = Town.scenery.plan({ W, H, road, roadRadius: ROAD_RADIUS, solids, pond, yards, gaps: gapSpots });
+  lights.push(...scenery.lights);
+  const inFootprint = (x, y, padX, padTop, padBottom) =>
+    scenery.footprints.some(f => x > f.x0 - padX && x < f.x1 + padX && y > f.y0 - padTop && y < f.y1 + padBottom);
 
   /* ---- trees ---- */
-  const trees = [];
+  const trees = scenery.trees.map(t => ({ x: Math.round(t.x), y: Math.round(t.y), variant: t.variant }));   // planted on purpose; the scatter fills in around them
   const treeTarget = Math.round((W * H) / 6500);
   for (let tries = 0; trees.length < treeTarget && tries < 9000; tries++) {
     const x = 14 + rnd() * (W - 28), y = 26 + rnd() * (H - 40);
     if (roadDistance(x, y) < 26) continue;
     if (solids.some(r => x > r.x0 - 18 && x < r.x1 + 18 && y > r.y0 - 14 && y < r.y1 + 22)) continue;
-    if (((x - pond.x) / (pond.rx + 14)) ** 2 + ((y - pond.y) / (pond.ry + 14)) ** 2 < 1) continue;
+    if (inPondArea(x, y, 14)) continue;
+    if (inFootprint(x, y, 16, 18, 6)) continue;      // a tree is wide and tall, so keep its crown off the scenery too
     if (trees.some(t => Math.hypot(t.x - x, t.y - y) < 17)) continue;
     const roll = rnd();
     const variant = roll < 0.62 ? 0 : roll < 0.8 ? 1 : roll < 0.92 ? 2 : 3;
@@ -153,19 +243,32 @@ Town.buildWorld = function buildWorld(data) {
   }
   trees.sort((a, b) => a.y - b.y);
 
-  /* ---- lamps along the road ---- */
+  /* ---- lamps beside the road ---- */
+  /** The nearest spot along a side of the road where both the lamp's base and its bulb clear the road surface. */
+  function lampSpotBeside(point, normal, side) {
+    for (let off = LAMP_OFFSETS.from; off <= LAMP_OFFSETS.to; off += LAMP_OFFSETS.step) {
+      const x = Math.round(point.x + normal.x * off * side), y = Math.round(point.y + normal.y * off * side);
+      const clear = roadDistance(x, y) >= LAMP_ROAD_CLEARANCE && roadDistance(x, y - LAMP_HEAD_HEIGHT) >= LAMP_ROAD_CLEARANCE;
+      if (clear) return { x, y };
+    }
+    return null;
+  }
+  const lampFits = ({ x, y }) =>
+    !solids.some(r => x > r.x0 - 6 && x < r.x1 + 6 && y > r.y0 && y < r.y1 + 8) &&
+    !trees.some(t => Math.hypot(t.x - x, t.y - y) < 10) &&
+    !inFootprint(x, y, 4, 22, 4) &&
+    !inPondArea(x, y, 6);
+
   const lamps = [];
-  for (let i = 14; i < road.length - 8; i += 22) {
+  for (let i = 14; i < road.length - 8; i += LAMP_SPACING) {
     const a = road[i - 1], b = road[i + 1];
-    let nx = -(b.y - a.y), ny = b.x - a.x;
-    const len = Math.hypot(nx, ny) || 1;
-    nx /= len; ny /= len;
-    const side = lamps.length % 2 ? 1 : -1;
-    const x = Math.round(road[i].x + nx * 18 * side), y = Math.round(road[i].y + ny * 18 * side);
-    if (solids.some(r => x > r.x0 - 6 && x < r.x1 + 6 && y > r.y0 && y < r.y1 + 8)) continue;
-    if (trees.some(t => Math.hypot(t.x - x, t.y - y) < 10)) continue;
-    lamps.push({ x, y });
-    lights.push({ x, y: y - 16, r: 46, col: '255,176,70', a: 0.55, flicker: true });
+    const len = Math.hypot(b.y - a.y, b.x - a.x) || 1;
+    const normal = { x: -(b.y - a.y) / len, y: (b.x - a.x) / len };
+    const preferred = lamps.length % 2 ? 1 : -1;
+    const spot = [preferred, -preferred].map(side => lampSpotBeside(road[i], normal, side)).find(s => s && lampFits(s));
+    if (!spot) continue;
+    lamps.push(spot);
+    lights.push({ x: spot.x, y: spot.y - LAMP_HEAD_HEIGHT + 1, r: 46, col: '255,176,70', a: 0.55, flicker: true });
   }
 
   /* ---- collision ---- */
@@ -176,13 +279,13 @@ Town.buildWorld = function buildWorld(data) {
     }
     return false;
   };
-  const inPond = (x, y) => ((x - pond.x) / (pond.rx + 4)) ** 2 + ((y - pond.y) / (pond.ry + 4)) ** 2 < 1;
   const blocked = (x, y) => {
     if (x < 10 || x > W - 10 || y < 24 || y > H - 10) return true;
-    if (inPond(x, y)) return true;
+    if (inPondArea(x, y, 4)) return true;
     for (const r of solids) {
       if (x > r.x0 - 3 && x < r.x1 + 3 && y > r.y0 + 8 && y < r.y1 + 2) return true;
     }
+    if (scenery.obstacles.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1)) return true;
     return treeBlocks(x, y);
   };
 
@@ -193,7 +296,8 @@ Town.buildWorld = function buildWorld(data) {
     Math.abs(p.x - s.x) < (s.kind === 'oracle' ? ORACLE_REACH : DOOR_REACH) && p.y > s.b - 2 && p.y < s.b + 30);
 
   return {
-    W, H, rows, road, stops, pond, trees, lamps, lights, chimneys,
+    W, H, rows: rowCount, road, stops, pond, trees, lamps, lights, chimneys, scenery,
+    sceneryText: data.scenery || {},     // what the attractions say, kept with the world so painters and actors read the same copy
     oracle: stops[stops.length - 1], spawn: road[4],
     blocked, nearestRoadIndex, stopAt, stopNear,
     clampToWorld: (x, y) => ({ x: clamp(x, 12, W - 12), y: clamp(y, 26, H - 12) })

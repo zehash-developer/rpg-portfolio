@@ -9,10 +9,12 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 - Browser check: open the page, press BEGIN THE JOURNEY, then use MAP to travel to a stop and confirm the dialog opens. The browser console must stay clean.
 - Layout stress test (run in the browser console after load). It should print sensible sizes and never throw:
   ```js
-  for (const n of [0, 1, 3, 4, 7, 10]) {
-    const d = { ...Town.data, places: Array.from({ length: n }, (_, i) => ({ ...Town.data.places[0], sign: 'P' + i })) };
+  const kinds = ['education', 'work', 'project'];   // a store needs `scrolls`, so copy the real one separately if you want it
+  for (const n of [0, 1, 3, 4, 7, 10, 17, 24]) {
+    const d = { ...Town.data, places: Array.from({ length: n }, (_, i) => ({ ...Town.data.places[2 + (i % 14)], kind: kinds[i % 3], sign: 'P' + i })) };
     const w = Town.buildWorld(d); Town.art.renderWorld(w);
-    console.log(n, w.W + 'x' + w.H, w.stops.length, Town.creatures.spawn(w, Town.gfx.mulberry(1)).length);
+    console.log(n, w.W + 'x' + w.H, w.stops.length, Town.creatures.spawn(w, Town.gfx.mulberry(1)).length,
+      Town.people.spawn(w, Town.gfx.mulberry(1), d.townsfolk).length, Town.props.createAttractions(w.scenery, d.scenery, Town.gfx.mulberry(1)).length);
   }
   ```
 - Check responsive behaviour at roughly 360x740 (phone portrait), 740x360 (landscape), 768x1024 (tablet) and 1920x1080.
@@ -21,8 +23,20 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 
 - Classic `<script>` tags in dependency order (see the bottom of `index.html`), sharing one `Town` global. No ES modules, so the site also works from `file://`.
 - Module shapes: pure helpers are plain objects (`Town.gfx`), stateful subsystems are IIFEs with a small API (`Town.audio`, `Town.ui`), entities are classes (`Town.Player`, `Town.Renderer`, `Town.Particles`).
-- Data flow: `content.js` -> `layout.js` (`Town.buildWorld(data)` returns the world: road, stops, trees, lamps, lights, collision) -> `art.js` paints the static world once -> `renderer.js` draws actors, particles and lighting each frame. `main.js` owns state and input; `ui.js` only touches the DOM and reports clicks through callbacks.
-- `art.js` is read-only with respect to the world. Anything the renderer needs (lights, chimneys, the oracle's orb and braziers) is computed in `layout.js`.
+- Data flow: `content.js` -> `layout.js` (`Town.buildWorld(data)` returns the world: road, stops, trees, lamps, lights, collision) with `design.js` (how each building looks) and `scenery.js` (where the cafe, fountain, fields and so on go) -> `art.js` paints the ground, then `buildings.js` and `props.js` paint the rest, once -> `renderer.js` draws actors, particles and lighting each frame. `main.js` owns state and input; `ui.js` only touches the DOM and reports clicks through callbacks.
+- A **stop** (a building, the gate, the oracle) is a merge of three owners' fields, listed in the comment above the stops in `layout.js`: content (`kind`, `sign`, `title`...), design (`w`, `storeys`, `style`, `wall`, `roof`, `texture`, trim) and layout (`x`, `b`, `windows`, `chimney`, `rect`, `anchor`). Add a field in whichever of those three owns it.
+- **Actors** are everything you can interact with: creatures (`creatures.js`), villagers (`people.js`) and attractions (`props.js`). They share one interface, documented in `core.js`, so `main.js` and `renderer.js` treat them alike.
+- Geometry that two files must agree on lives in one place: `roofs.js` (roof rows), `design.js` (floor heights, window rise, tallest building, which `layout.js` uses for row spacing). Don't copy such a number into a second file.
+- `art.js` is read-only with respect to the world. Anything the renderer needs (lights, chimneys, the oracle's orb and braziers, the campfire's light and spark spot) is computed in `layout.js` or `scenery.js`.
+- Script order matters for files that read each other at load time: `gfx.js` before `roofs`, `design`, `buildings` and `props`; `content.js` before `main.js`. `layout`, `art`, `scenery` and `props` only call each other at run time.
+
+## How to add things
+
+- **A place**: one entry in `places` in `content.js`. Keep `sign` to 9 characters and any `wall`/`roof` override to `#rrggbb`.
+- **A kind of building**: add it to `KNOWN_KINDS` and the look rules in `design.js`; `buildings.js` paints it, and `ui.js` shows its dialog (see how `store` does it). An unknown kind is warned about and drawn as `work`.
+- **A roof style**: one case in `Town.roofs.halfWidth`, plus its height in `design.js`'s `ROOF_HEIGHT`.
+- **A creature species**: one row in `SPECIES` in `creatures.js`. A flying one needs an `L` colour for its wings.
+- **A yard or meadow feature** (something like the cafe or the campfire): list it in `scenery.js`, give it a builder there, paint it in `props.js`, and put what it says in `data.scenery`. If you can use it, make it an attraction in `props.js`.
 - State machine in `main.js`: `title -> play <-> dialog`, plus `plain` for the text view.
 
 ## Conventions
@@ -31,14 +45,15 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 - All visitor-facing text belongs in `js/content.js`. Do not hard-code names or copy in HTML or other JS.
 - Pixel art is drawn with `Town.gfx` helpers (`px`, `disc`, `ell`, `spriteFrom`). Keep it crisp: no anti-aliased shapes, no fractional coordinates. The renderer picks a whole number of device pixels per game pixel.
 - Escape any text put into `innerHTML` (`escapeHtml` in `ui.js`) and validate link targets (`safeHref`).
-- Respect `Town.prefs.reduceMotion`. Storage goes through `Town.storage` (never raw `localStorage`).
+- Respect `Town.prefs.reduceMotion`, for actors, lights and particles as well as the HUD. Storage goes through `Town.storage` (never raw `localStorage`).
 - Dialogs and the plain view make the background `inert` and restore focus on close. Keep that when changing `ui.js`.
 
 ## Gotchas
 
 - Audio only starts from a user gesture (`Town.audio.start()` is called from the start button). Effects are no-ops until then.
 - Building plaques use the Press Start 2P font on the canvas, so `main.js` waits for the font before calling `Town.art.renderWorld`. Changing plaque text after that needs a re-render.
-- A sign longer than 9 characters (5 for the gate) is cut off and logged as a warning.
+- A sign longer than 9 characters is cut off and logged as a warning. (The gate's sign is cut at 5 characters, with no warning.)
+- An unknown `kind`, a `store` with no `scrolls`, or a `wall`/`roof` that isn't `#rrggbb` is warned about in the console when the town builds. A scenery feature with no room is warned about too and left out.
 - Saved progress is keyed by stop id (derived from the sign) and filtered against current stops on load, so editing content never corrupts the counter.
 - The key `town-*` entries in localStorage hold progress and the mute choice.
 - On Windows, `git push` over HTTPS can fail with an OpenSSL certificate error. `git -c http.sslBackend=schannel push` fixes it without turning verification off.

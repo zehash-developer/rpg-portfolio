@@ -67,7 +67,8 @@ class Renderer {
            y > this.camY - margin - 40 && y < this.camY + this.height + margin + 40;
   }
 
-  frame({ t, player, creatures, visited }) {
+  /** `actors` are the creatures, villagers and attractions: anything with x, y, draw() and optionally drawOverlay(). */
+  frame({ t, player, actors, visited }) {
     const c = this.ctx, { world } = this;
     const cx = Math.round(this.camX), cy = Math.round(this.camY);
     const visible = (x, y, m) => this.isVisible(x, y, m);
@@ -77,13 +78,15 @@ class Renderer {
     c.drawImage(this.worldCanvas, -cx, -cy);
     this.drawPondSparkle(c, cx, cy, t);
 
-    const actors = [];
-    world.trees.forEach(tr => { if (visible(tr.x, tr.y)) actors.push([tr.y, () => this.drawTree(c, tr, cx, cy)]); });
-    world.lamps.forEach(l => { if (visible(l.x, l.y)) actors.push([l.y, () => this.drawLamp(c, l, cx, cy)]); });
-    oracle.braziers.forEach(b => actors.push([b.y, () => this.drawBrazier(c, b, cx, cy, t)]));
-    creatures.forEach(cr => { if (visible(cr.x, cr.y)) actors.push([cr.y, () => cr.draw(c, cx, cy)]); });
-    actors.push([player.y, () => player.draw(c, cx, cy, t)]);
-    actors.sort((a, b) => a[0] - b[0]).forEach(a => a[1]());
+    // Everything that stands in the scene is drawn back to front by its feet (y), so things overlap correctly.
+    const drawList = [];
+    world.trees.forEach(tr => { if (visible(tr.x, tr.y)) drawList.push([tr.y, () => this.drawTree(c, tr, cx, cy)]); });
+    world.lamps.forEach(l => { if (visible(l.x, l.y)) drawList.push([l.y, () => this.drawLamp(c, l, cx, cy)]); });
+    oracle.braziers.forEach(b => drawList.push([b.y, () => this.drawBrazier(c, b, cx, cy, t)]));
+    actors.forEach(a => { if (visible(a.x, a.y)) drawList.push([a.y, () => a.draw(c, cx, cy)]); });
+    drawList.push([player.y, () => player.draw(c, cx, cy, t)]);
+    drawList.sort((a, b) => a[0] - b[0]).forEach(item => item[1]());
+    actors.forEach(a => { if (a.drawOverlay && visible(a.x, a.y)) a.drawOverlay(c, cx, cy); });
 
     this.particles.draw(c, cx, cy, t, visible);
     this.drawOrb(c, oracle.orb, cx, cy, t);
@@ -133,7 +136,7 @@ class Renderer {
   drawMarkers(c, visited, cx, cy, t) {
     this.world.stops.forEach(s => {
       if (!this.isVisible(s.x, s.markerY)) return;
-      const x = Math.round(s.x - cx), y = Math.round(s.markerY - cy + (Town.prefs.reduceMotion ? 0 : Math.sin(t * 3 + s.i) * 2));
+      const x = Math.round(s.x - cx), y = Math.round(s.markerY - cy + (Town.prefs.reduceMotion ? 0 : Math.sin(t * 3 + s.index) * 2));
       if (visited.has(s.id)) {
         [[-4, 2], [-2, 4], [0, 2], [2, 0], [4, -2]].forEach(([dx, dy]) => px(c, x + dx, y + dy, 2, 2, '#7ee7f5'));
       } else {
@@ -159,7 +162,7 @@ class Renderer {
     const lit = [];
     this.world.lights.forEach(light => {
       if (!this.isVisible(light.x, light.y, light.r)) return;
-      const flicker = light.flicker ? 0.88 + 0.12 * Math.sin(t * 9 + light.x) : 1;
+      const flicker = light.flicker && !Town.prefs.reduceMotion ? 0.88 + 0.12 * Math.sin(t * 9 + light.x) : 1;
       const x = light.x - cx, y = light.y - cy, r = light.r * flicker;
       hole(x, y, r, Math.min(1, light.a * 1.3));
       lit.push({ x, y, r, light });

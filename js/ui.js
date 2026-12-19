@@ -13,8 +13,26 @@ Town.ui = (() => {
   /** Items are plain text and get escaped; pass {html} to include markup you built safely. */
   const list = (cls, items) => `<ul class="${cls}">${items.map(i => `<li>${i.html || escapeHtml(i)}</li>`).join('')}</ul>`;
   const tagRow = tags => (tags && tags.length ? `<div class="p-tags">${tags.map(t => `<span>${escapeHtml(t)}</span>`).join('')}</div>` : '');
+  const scrollLine = sc => [sc.title, sc.issuer, sc.when, sc.note, (sc.tags || []).join(', ')].filter(Boolean).join('. ');
+  const blurbHtml = s => (s.blurb ? `<p class="p-blurb">${escapeHtml(s.blurb)}</p>` : '');
+  /** The plain, text-only body of a stop. A shop's scrolls become a list here. */
   const stopBody = s =>
-    (s.blurb ? `<p class="p-blurb">${escapeHtml(s.blurb)}</p>` : '') + list('p-points', s.points || []) + tagRow(s.tags);
+    blurbHtml(s) + list('p-points', s.points || []) + (s.scrolls ? list('p-points', s.scrolls.map(scrollLine)) : '') + tagRow(s.tags);
+
+  /** One certification as an old scroll: a wooden rod with a wax seal that unrolls into a sheet. */
+  function scrollHtml(sc, i) {
+    const bodyId = `scroll-body-${i}`;
+    return '<li class="scroll">' +
+      `<button class="scroll-head" type="button" aria-expanded="false" aria-controls="${bodyId}">` +
+      `<span class="seal" aria-hidden="true">${escapeHtml(sc.seal || '\u2605')}</span>` +
+      `<span class="scroll-name">${escapeHtml(sc.title)}</span>` +
+      `<span class="scroll-when">${escapeHtml(sc.when || '')}</span></button>` +
+      `<div class="scroll-paper" id="${bodyId}" inert><div class="scroll-clip"><div class="scroll-sheet">` +
+      `<p class="scroll-issuer">${escapeHtml(sc.issuer || '')}</p>` +
+      (sc.note ? `<p class="scroll-note">${escapeHtml(sc.note)}</p>` : '') +
+      `${tagRow(sc.tags)}</div><div class="scroll-rod" aria-hidden="true"></div></div></div></li>`;
+  }
+  const storeBody = s => blurbHtml(s) + `<ul class="scrolls">${(s.scrolls || []).map(scrollHtml).join('')}</ul>`;
 
   let typer = null;
   let toastTimer = null;
@@ -83,6 +101,9 @@ Town.ui = (() => {
     if (text) { p.textContent = text; p.classList.add('show'); } else p.classList.remove('show');
   }
 
+  /** Say something to screen readers only. The sighted version of a villager's line is a speech bubble on the canvas. */
+  function announce(message) { $('announcer').textContent = message; }
+
   function toast(message) {
     const el = $('toast');
     el.textContent = message; el.classList.add('show');
@@ -125,10 +146,28 @@ Town.ui = (() => {
   function placeHtml(s, info) {
     const next = info.next;
     return `<div class="p-top"><span class="p-stop">STOP ${info.index} / ${info.total} · ${escapeHtml(mapLabel(s))}</span><button class="p-x" aria-label="Close">X</button></div>` +
-      `<h2 id="p-title">${escapeHtml(s.title)}</h2><p class="p-meta">${metaLine(s)}</p>${stopBody(s)}` +
+      `<h2 id="p-title">${escapeHtml(s.title)}</h2><p class="p-meta">${metaLine(s)}</p>${s.kind === 'store' ? storeBody(s) : stopBody(s)}` +
       '<div class="p-foot">' +
-      (next ? `<button class="btn primary" id="p-next">WALK TO ${escapeHtml(next.kind === 'oracle' ? 'THE ORACLE' : mapLabel(next).toUpperCase())} ▶</button>` : '') +
+      (next ? `<button class="btn primary" id="p-next">WALK TO ${escapeHtml(mapLabel(next).toUpperCase())} ▶</button>` : '') +
       '<button class="btn" id="p-stay">STAY HERE</button></div>';
+  }
+
+  /** One scroll is unrolled at a time. The first starts open so the shelf never looks empty. */
+  function wireScrolls(panel, onToggle) {
+    const scrolls = [...panel.querySelectorAll('.scroll')];
+    const setOpen = (scroll, open) => {
+      scroll.classList.toggle('open', open);
+      scroll.querySelector('.scroll-head').setAttribute('aria-expanded', open);
+      scroll.querySelector('.scroll-paper').inert = !open;
+    };
+    scrolls.forEach((scroll, i) => {
+      setOpen(scroll, i === 0);
+      scroll.querySelector('.scroll-head').onclick = () => {
+        const opening = !scroll.classList.contains('open');
+        scrolls.forEach(other => setOpen(other, opening && other === scroll));
+        onToggle();
+      };
+    });
   }
 
   /**
@@ -140,7 +179,7 @@ Town.ui = (() => {
     const panel = $('panel');
     const isOracle = s.kind === 'oracle';
     opener = document.activeElement;
-    panel.className = 'open' + (isOracle ? ' oracle' : '');
+    panel.className = 'open' + (isOracle ? ' oracle' : s.kind === 'store' ? ' store' : '');
     panel.innerHTML = isOracle ? oracleHtml(s, info) : placeHtml(s, info);
     panelClose = cb.close;
     setBackgroundInert(true);
@@ -154,6 +193,7 @@ Town.ui = (() => {
         try { navigator.clipboard.writeText(text).then(done, () => toast(text)); } catch (e) { toast(text); }
       };
     });
+    if (s.kind === 'store') wireScrolls(panel, cb.blip);
     if (isOracle) {
       const say = s.lines.join(' ') + (info.allVisited
         ? ' You have seen every corner of the town. Well done, traveller.'
@@ -201,6 +241,6 @@ Town.ui = (() => {
 
   return {
     setIdentity, init, updateProgress, closeMap, isMapOpen, setSoundLabel, hideTitle, fadeHint, focusStart,
-    showPrompt, toast, openStop, closePanel, isPanelOpen, openPlain, closePlain
+    showPrompt, toast, announce, openStop, closePanel, isPanelOpen, openPlain, closePlain
   };
 })();

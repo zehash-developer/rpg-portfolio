@@ -1,9 +1,12 @@
-/* Short-lived effects: footstep sparkles, chimney smoke, oracle motes and fireflies. */
+/* Short-lived effects: footstep sparkles, chimney smoke, campfire sparks, oracle motes and fireflies. */
 Town.Particles = class Particles {
+  static SPARK_INTERVAL = 0.12;   // seconds between campfire sparks
+
   constructor(world, rnd) {
     this.world = world;
     this.list = [];
     this.smokeTimer = 0;
+    this.sparkTimer = 0;
     this.trailTimer = 0;
     this.flies = Array.from({ length: Math.round((world.W * world.H) / 12000) }, () => ({
       x: rnd() * world.W, y: rnd() * world.H, angle: rnd() * 6.28, speed: 6 + rnd() * 8, phase: rnd() * 6
@@ -17,6 +20,11 @@ Town.Particles = class Particles {
     if (player.moving && this.trailTimer <= 0) {
       this.trailTimer = 0.05;
       this.emit('trail', player.x + (Math.random() - 0.5) * 4, player.y - 5, 0, -6, 0.55);
+    }
+    this.sparkTimer -= dt;
+    if (this.sparkTimer <= 0) {
+      this.sparkTimer = Particles.SPARK_INTERVAL;
+      if (!Town.prefs.reduceMotion) this.world.scenery.fires.forEach(f => this.emit('spark', f.x + (Math.random() - 0.5) * 6, f.y, (Math.random() - 0.5) * 8, -16 - Math.random() * 8, 1 + Math.random() * 0.8));
     }
     this.smokeTimer -= dt;
     if (this.smokeTimer <= 0) {
@@ -45,6 +53,7 @@ Town.Particles = class Particles {
       c.globalAlpha = p.kind === 'trail' ? a * 0.7 : p.kind === 'smoke' ? a * 0.4 : a;
       if (p.kind === 'trail') px(c, x, y, 2, 2, '#8be8f7');
       else if (p.kind === 'smoke') { const s = 2 + Math.round((1 - a) * 3); px(c, x, y, s, s, '#cfc6e4'); }
+      else if (p.kind === 'spark') px(c, x, y, 1, 1, a > 0.5 ? '#ffe28a' : '#ff9a3c');
       else px(c, x, y, 1, 2, '#f6e6ff');
     });
     c.globalAlpha = 1;
