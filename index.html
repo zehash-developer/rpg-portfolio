@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RPG portfolio</title>
+<meta name="description" content="An interactive, game-style portfolio. Walk a small pixel town to explore work experience, education and projects, then meet the Oracle for contact details.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<noscript>This site is an interactive game and needs JavaScript. It lists work experience, education and contact details.</noscript>
+<div id="stage"><canvas id="game" role="img" aria-label="A pixel-art town you walk through. Use the Plain view button for a text version of this page."></canvas></div>
+
+<div class="hud" id="hud-left">
+  <div class="name" id="hud-name"></div>
+  <div id="pips" aria-hidden="true"></div>
+  <div id="count">STOPS 0/0</div>
+</div>
+<div class="hud" id="hud-right">
+  <button class="btn" id="btn-map" aria-expanded="false" aria-controls="map">MAP</button>
+  <button class="btn" id="btn-sound">SOUND ON</button>
+  <button class="btn" id="btn-plain">PLAIN VIEW</button>
+</div>
+<div id="map"></div>
+<div id="hint">WASD or arrows to walk · E to interact · or drag and tap</div>
+<button class="btn primary" id="prompt"></button>
+<div id="toast" role="status"></div>
+
+<section id="title" aria-label="Start">
+  <div class="kick">A SMALL TOWN, A LONG ROAD</div>
+  <h1 id="title-name"></h1>
+  <p id="tagline"></p>
+  <div class="row">
+    <button class="btn primary go" id="btn-start">BEGIN THE JOURNEY</button>
+    <button class="btn" id="btn-skip">SKIP TO PLAIN VIEW</button>
+  </div>
+  <div class="keys">You are a spirit. Walk the road, enter each building, and find the Oracle at the end. Sound on for the full effect.</div>
+</section>
+
+<div id="panel" role="dialog" aria-modal="true" aria-labelledby="p-title"></div>
+<div id="plain" role="region" aria-label="Plain text version"><main class="wrap" id="plain-body"></main></div>
+
+<script src="js/core.js"></script>
+<script src="js/content.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/art.js"></script>
+<script src="js/creatures.js"></script>
+<script src="js/player.js"></script>
+<script src="js/particles.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
