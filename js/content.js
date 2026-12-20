@@ -21,7 +21,16 @@
    - `townsfolk` gives the villagers their trades and the things they say.
    - Public site: no phone numbers or home addresses in here.
    ===================================================================== */
-Town.data = {
+Town.data = (() => {
+/* Every way to reach the owner, shown by both the Oracle and the Sage. A card with `copy` offers copy-to-clipboard
+   as well as the link. This is a public site: only list contacts you want public. */
+const CONTACT_LINKS = [
+  { label: 'EMAIL', text: 'zehash.developer@gmail.com', href: 'mailto:zehash.developer@gmail.com', copy: 'zehash.developer@gmail.com' },
+  { label: 'GITHUB', text: 'github.com/zehash-developer', href: 'https://github.com/zehash-developer' },
+  { label: 'LINKEDIN', text: 'linkedin.com/in/zehash-r', href: 'https://www.linkedin.com/in/zehash-r/' }
+];
+
+return {
   name: 'Muhammad Hashim Raza',
   shortName: 'Hashim Raza',
   tagline: 'Tech lead and senior software engineer. Twelve years of building the web for big brands. Walk the road and see where.',
@@ -212,14 +221,24 @@ Town.data = {
     scarecrow: { prompt: 'Greet the scarecrow', lines: ['...', 'The scarecrow says nothing. The crows approve.', 'A crow lands on its hat and nods.'] }
   },
 
+  /* Hashim Raza, the sage who waits beside the Oracle. Talk to him and he gives you every link. */
+  sage: {
+    name: 'Hashim Raza',
+    title: 'THE SAGE',
+    role: 'Tech lead and senior software engineer',
+    lines: [
+      'Ah, a traveller who walked the whole road. I am Hashim Raza.',
+      'If the road left you curious, write to me. My email, my GitHub and my LinkedIn are all below. Come and see what I am building next.'
+    ],
+    contacts: CONTACT_LINKS
+  },
+
   oracle: {
     lines: [
       'Ah. You walked the whole road.',
       'Few travellers do. Ask what you came to ask, and I will tell you how to reach Hashim.'
     ],
-    contacts: [
-      { label: 'EMAIL', text: 'zehash.developer@gmail.com', href: 'mailto:zehash.developer@gmail.com', copy: 'zehash.developer@gmail.com' },
-      { label: 'GITHUB', text: 'github.com/zehash-developer', href: 'https://github.com/zehash-developer' }
-    ]
+    contacts: CONTACT_LINKS
   }
 };
+})();   // Town.data

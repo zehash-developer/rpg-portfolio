@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
@@ -21,6 +22,7 @@
 </div>
 <div class="hud" id="hud-right">
   <button class="btn" id="btn-map" aria-expanded="false" aria-controls="map">MAP</button>
+  <button class="btn" id="btn-character">CHARACTER</button>
   <button class="btn" id="btn-sound">SOUND ON</button>
   <button class="btn" id="btn-plain">PLAIN VIEW</button>
 </div>
@@ -38,7 +40,18 @@
     <button class="btn primary go" id="btn-start">BEGIN THE JOURNEY</button>
     <button class="btn" id="btn-skip">SKIP TO PLAIN VIEW</button>
   </div>
-  <div class="keys">You are a spirit. Walk the road, enter each building, and find the Oracle at the end. Sound on for the full effect.</div>
+  <div class="keys">Choose your traveller, then walk the road, enter each building, and find the Oracle and the Sage at the end. Sound on for the full effect.</div>
+</section>
+
+<section id="select" role="dialog" aria-modal="true" aria-labelledby="select-heading">
+  <div class="kick">CHOOSE YOUR TRAVELLER</div>
+  <h2 id="select-heading">Who will walk the road?</h2>
+  <div id="roster" role="radiogroup" aria-labelledby="select-heading"></div>
+  <div id="pick-info" aria-live="polite"><strong id="pick-name"></strong><span id="pick-tagline"></span></div>
+  <div class="row">
+    <button class="btn primary go" id="btn-confirm">WALK THE ROAD</button>
+    <button class="btn" id="btn-back">BACK</button>
+  </div>
 </section>
 
 <div id="panel" role="dialog" aria-modal="true" aria-labelledby="p-title"></div>
@@ -56,6 +69,7 @@
 <script src="js/art.js"></script>
 <script src="js/creatures.js"></script>
 <script src="js/people.js"></script>
+<script src="js/characters.js"></script>
 <script src="js/player.js"></script>
 <script src="js/particles.js"></script>
 <script src="js/renderer.js"></script>

@@ -1,6 +1,6 @@
 # RPG portfolio
 
-A pixel-art RPG portfolio. You play a glowing spirit who walks a small town at dusk. Each building is a chapter of a career or education, villagers and creatures wander the streets, there is a cafe, a flea market round a bonfire, a fountain, a playground, a campfire and farm fields to find, chiptune music plays, and the road ends at the Oracle, who holds the contact details.
+A pixel-art RPG portfolio. You choose one of fifteen travellers (people, creatures, spirits, a muppet, a robot) and walk a small town at dusk. Hashim Raza himself, a sage in a pointed hat, waits by the Oracle with every link. Each building is a chapter of a career or education, villagers and creatures wander the streets, there is a cafe, a flea market round a bonfire, a fountain, a playground, a campfire and farm fields to find, chiptune music plays, and the road ends at the Oracle, who holds the contact details.
 
 Plain HTML, CSS and JavaScript. No build step, no dependencies.
 
@@ -28,6 +28,7 @@ Everything visitors read lives in [`js/content.js`](js/content.js). Each entry i
 | Tap or click the ground | Walk there; tap a building to walk to its door |
 | Drag (touch or mouse) | Steer like a joystick |
 | MAP | Fast travel to any stop |
+| CHARACTER | Choose a different traveller (your choice is remembered) |
 | PLAIN VIEW | Text-only version of the content |
 | SOUND | Mute or unmute music and effects |
 
@@ -49,7 +50,8 @@ GitHub Pages, from the `main` branch, root folder. `.nojekyll` is included. For 
 | `js/layout.js` | Where things go: rows, road, windows, chimneys, lamps, trees and collision |
 | `js/buildings.js` | Paints the houses, shops, gate and Oracle |
 | `js/props.js` | Paints the scenery, and runs the attractions you can use |
-| `js/people.js` | The villagers |
+| `js/people.js` | The villagers, the figure sprite builder, and Hashim the sage |
+| `js/characters.js` | The fifteen playable travellers and how each is drawn |
 | `js/art.js` | Paints the ground, road and pond, then calls the painters above, once, into an offscreen canvas |
 | `js/renderer.js`, `js/particles.js` | Per-frame drawing, dusk lighting, effects |
 | `js/creatures.js`, `js/player.js` | The actors |

@@ -25,10 +25,11 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 - Module shapes: pure helpers are plain objects (`Town.gfx`), stateful subsystems are IIFEs with a small API (`Town.audio`, `Town.ui`), entities are classes (`Town.Player`, `Town.Renderer`, `Town.Particles`).
 - Data flow: `content.js` -> `layout.js` (`Town.buildWorld(data)` returns the world: road, stops, trees, lamps, lights, collision) with `design.js` (how each building looks) and `scenery.js` (where the cafe, fountain, fields and so on go) -> `art.js` paints the ground, then `buildings.js` and `props.js` paint the rest, once -> `renderer.js` draws actors, particles and lighting each frame. `main.js` owns state and input; `ui.js` only touches the DOM and reports clicks through callbacks.
 - A **stop** (a building, the gate, the oracle) is a merge of three owners' fields, listed in the comment above the stops in `layout.js`: content (`kind`, `sign`, `title`...), design (`w`, `storeys`, `style`, `wall`, `roof`, `texture`, trim) and layout (`x`, `b`, `windows`, `chimney`, `rect`, `anchor`). Add a field in whichever of those three owns it.
-- **Actors** are everything you can interact with: creatures (`creatures.js`), villagers (`people.js`) and attractions (`props.js`). They share one interface, documented in `core.js`, so `main.js` and `renderer.js` treat them alike.
+- **The player** is whichever traveller was chosen (`characters.js`); `Player` only moves, and the character draws itself. State in `main.js` is `title -> select -> play`, and `select` can also be entered from `play` (the CHARACTER button).
+- **Actors** are everything you can interact with: creatures (`creatures.js`), villagers and the sage (`people.js`) and attractions (`props.js`). They share one interface, documented in `core.js`, so `main.js` and `renderer.js` treat them alike.
 - Geometry that two files must agree on lives in one place: `roofs.js` (roof rows), `design.js` (floor heights, window rise, tallest building, which `layout.js` uses for row spacing). Don't copy such a number into a second file.
 - `art.js` is read-only with respect to the world. Anything the renderer needs (lights, chimneys, the oracle's orb and braziers, the campfire's light and spark spot) is computed in `layout.js` or `scenery.js`.
-- Script order matters for files that read each other at load time: `gfx.js` before `roofs`, `design`, `buildings` and `props`; `content.js` before `main.js`. `layout`, `art`, `scenery` and `props` only call each other at run time.
+- Script order matters for files that read each other at load time: `gfx.js` before `roofs`, `design`, `buildings` and `props`; `people.js` and `creatures.js` before `characters.js` (which builds sprites as it loads); `content.js` before `main.js`. `layout`, `art`, `scenery` and `props` only call each other at run time.
 
 ## How to add things
 
@@ -36,8 +37,10 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 - **A kind of building**: add it to `KNOWN_KINDS` and the look rules in `design.js`; `buildings.js` paints it, and `ui.js` shows its dialog (see how `store` does it). An unknown kind is warned about and drawn as `work`.
 - **A roof style**: one case in `Town.roofs.halfWidth`, plus its height in `design.js`'s `ROOF_HEIGHT`.
 - **A creature species**: one row in `SPECIES` in `creatures.js`. A flying one needs an `L` colour for its wings.
+- **A playable character**: one row in `list` in `characters.js`, drawn by one of its four renderers (a person from an outfit, a creature species, a spirit palette, or a single sprite). The select screen lays out any number of cards; keep names short and the tagline under about 50 characters. A new person look needs a head (and maybe a body) in `people.js`, named by the outfit's `head`.
+- **The sage** (Hashim Raza by the Oracle): his words and links are `data.sage` in `content.js`; his look is `SAGE_OUTFIT` in `people.js`. Contact links are defined once (`CONTACT_LINKS`) and shared with the Oracle.
 - **A yard or meadow feature** (something like the cafe or the campfire): list it in `scenery.js`, give it a builder there, paint it in `props.js`, and put what it says in `data.scenery`. If you can use it, make it an attraction in `props.js`.
-- State machine in `main.js`: `title -> play <-> dialog`, plus `plain` for the text view.
+- State machine in `main.js`: `title -> select -> play <-> dialog`, plus `plain` for the text view. `select` (the character screen) can also be entered from `play`.
 
 ## Conventions
 

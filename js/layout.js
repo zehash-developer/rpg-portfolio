@@ -12,7 +12,8 @@ Town.buildWorld = function buildWorld(data) {
   const GAP_MIN = 10, GAP_SPREAD = 12;      // pixels between neighbours; below 10 their collision boxes would merge
   const POCKET_CHANCE = 0.25, POCKET_GAP = 30;
   const YARD_PAD = 18, YARD_MIN = 76;       // empty stretch beside a row's last building: gap to it, and the narrowest worth using
-  const ORACLE_FORECOURT = 90;              // land below the last road: the Oracle's own space
+  const SAGE_OFFSET = { dx: 112, dy: 14 };  // Hashim the sage stands on the road just east of the Oracle's steps (people.js places him here)
+  const ORACLE_FORECOURT = 90;            // land below the last road: the Oracle's own space
   const COUNTRYSIDE_DEPTH = 130;            // open land below that, where the farm fields can go
   const SIDE_MARGIN = 70;                   // world edge to the first building: room for the road to turn
   const GATE_X = 62, GATE_SPACE = 28;       // the gate stands left of the first building on row 0
@@ -208,6 +209,8 @@ Town.buildWorld = function buildWorld(data) {
     } else if (s.kind === 'oracle') {
       s.braziers = [{ x: x0 - 11, y: s.b - 19 }, { x: x0 + s.w + 11, y: s.b - 19 }];
       s.orb = { x: s.x, y: s.b - 108 };
+      s.sageSpot = { x: s.x + SAGE_OFFSET.dx, y: s.b + SAGE_OFFSET.dy };
+      lights.push({ x: s.sageSpot.x, y: s.sageSpot.y - 12, r: 44, col: '200,170,255', a: 0.5 });   // the sage's faint glow
       lights.push({ x: s.x, y: s.b - 24, r: 60, col: '217,79,140', a: 0.7 });
       lights.push({ x: s.x, y: s.b - 100, r: 90, col: '126,231,245', a: 0.6 });
       s.braziers.forEach(br => lights.push({ x: br.x, y: br.y - 2, r: 40, col: '255,150,60', a: 0.6, flicker: true }));

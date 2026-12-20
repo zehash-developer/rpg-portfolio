@@ -23,12 +23,15 @@
   const creatures = Town.creatures.spawn(world, mulberry(23));
   const people = Town.people.spawn(world, mulberry(41), data.townsfolk);
   const attractions = Town.props.createAttractions(world.scenery, world.sceneryText, mulberry(61));
-  /** Everything that can be petted, greeted or used: creatures, villagers and attractions share one interface (see core.js). */
-  const actors = [...creatures, ...people, ...attractions];
+  const sage = Town.people.createSage(world, data.sage, () => openSage(), mulberry(83));
+  /** Everything that can be petted, greeted or used: creatures, villagers, attractions and the sage share one interface (see core.js). */
+  const actors = [...creatures, ...people, ...attractions, sage];
+  let character = Town.characters.byId(Town.storage.get('character', Town.characters.DEFAULT_ID));
+  player.setCharacter(character);
   const particles = new Town.Particles(world, mulberry(5));
   const visited = new Set();
 
-  /** 'title' -> 'play' <-> 'dialog'; 'plain' is the text-only view. */
+  /** 'title' -> 'select' -> 'play' <-> 'dialog'; 'plain' is the text-only view. 'select' is the character screen (also reachable from 'play'). */
   let state = 'title';
   let started = false;
   let renderer = null;
@@ -68,6 +71,17 @@
       restart: restartJourney,
       blip: audio.blip
     });
+  }
+
+  /** Hashim Raza's dialog: he is not a stop (nothing to tick off), just a person with every link. */
+  function openSage() {
+    if (state !== 'play') return;        // a tap-walk can arrive while something else is open
+    state = 'dialog';
+    route = null;
+    audio.duck(true);
+    audio.open();
+    ui.openStop(Object.assign({ kind: 'sage' }, data.sage), { index: 0, total: 0, next: null, allVisited: false },
+      { close: closeDialog, walkNext() {}, restart() {}, blip: audio.blip });
   }
 
   /** Called by the UI whenever the dialog closes, however it was closed. */
@@ -133,6 +147,10 @@
 
   function onKeyDown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (state === 'select') {                 // the roster handles its own keys; here we only catch Escape, wherever focus is
+      if (e.code === 'Escape') ui.cancelSelect();
+      return;                                 // and keep arrow keys out of `held`, so the player can't drift afterwards
+    }
     if (e.code === 'Escape') {
       if (ui.isMapOpen()) ui.closeMap();
       else if (state === 'dialog') ui.closePanel();
@@ -251,6 +269,26 @@
   }
 
   /* ---------- screens ---------- */
+  /** Show the roster of travellers. `then` runs once one is chosen; going back returns to where we were. */
+  function chooseCharacter(then) {
+    const before = state;
+    state = 'select';
+    route = null;
+    held.clear();
+    player.stop();
+    ui.closeMap();
+    ui.openSelect(Town.characters.list, character.id, {
+      choose(picked) {
+        character = picked;
+        player.setCharacter(picked);
+        Town.storage.set('character', picked.id);
+        ui.closeSelect();
+        then();
+      },
+      cancel() { ui.closeSelect(); state = before; }
+    });
+  }
+
   function startGame() {
     started = true;
     audio.start();
@@ -285,7 +323,8 @@
     ui.setIdentity(data);
     ui.setSoundLabel(audio.isMuted());
     ui.init(stops, {
-      start: startGame, plain: openPlain, sound: toggleSound, prompt: interact, click: audio.click,
+      start: () => chooseCharacter(startGame), plain: openPlain, sound: toggleSound, prompt: interact, click: audio.click,
+      character: () => { if (state === 'play') chooseCharacter(() => { state = 'play'; }); },
       travel: stop => { if (state === 'play') walkTo(stop, true); }
     });
     ui.focusStart();

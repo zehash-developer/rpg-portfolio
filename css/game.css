@@ -91,6 +91,25 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;flex:
 .contacts a,.contacts button.c{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:#f6e6ff;background:#12082a;border:3px solid var(--spirit);padding:10px 12px;font-size:17px;text-align:left;overflow-wrap:anywhere;min-height:44px}
 .contacts small{font-family:var(--font-display);font-size:8px;color:var(--amber);letter-spacing:1px}
 
+/* Character select: a grid of cards over the title's night sky. Each card's canvas is a tiny game-pixel
+   preview scaled up crisply; the focused card is lit and walks on the spot. */
+#select{position:fixed;inset:0;z-index:11;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));overflow:auto;background:radial-gradient(ellipse at 50% 35%,rgba(36,26,92,.92),rgba(14,10,40,.98))}
+#select.open{display:flex}
+#select .kick{font-family:var(--font-display);font-size:10px;color:var(--spirit);letter-spacing:2px;line-height:1.6}
+#select h2{font-family:var(--font-display);font-weight:400;margin:0;font-size:clamp(14px,3.6vw,26px);line-height:1.4;color:var(--parchment);text-shadow:3px 3px 0 var(--oracle)}
+#roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:min(760px,100%)}
+.card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px 10px;background:rgba(21,15,56,.85);border:3px solid #3a2f7a;box-shadow:3px 3px 0 rgba(0,0,0,.45);min-width:0}
+.card canvas{width:100%;max-width:128px;image-rendering:pixelated;image-rendering:crisp-edges}
+.card .cname{font-family:var(--font-display);font-size:clamp(7px,1.5vw,9px);color:var(--parchment);line-height:1.5}
+.card.on{border-color:var(--amber);background:rgba(54,40,120,.95);box-shadow:0 0 0 3px rgba(255,184,61,.35),3px 3px 0 rgba(0,0,0,.45)}
+.card.on .cname{color:var(--amber)}
+#pick-info{display:flex;flex-direction:column;gap:4px;min-height:56px}
+#pick-name{font-family:var(--font-display);font-weight:400;font-size:13px;color:var(--amber)}
+#pick-tagline{font-size:18px;color:var(--spirit)}
+#select .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+@media (max-width:640px){#roster{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
+@media (max-height:520px) and (orientation:landscape){#roster{grid-template-columns:repeat(8,minmax(0,1fr))}.card canvas{max-width:64px}#select{gap:8px}}
+
 /* Scroll shop: the certifications as old scrolls, on a dark wood panel.
    Each scroll is a wooden rod (the button) that unrolls a parchment sheet and closes with a second rod. */
 #panel.store{background:#3a2418;color:var(--parchment);border-color:#1c0f08;box-shadow:0 0 0 4px #b97a3b,0 0 0 8px #1c0f08,8px 8px 0 8px rgba(0,0,0,.4)}

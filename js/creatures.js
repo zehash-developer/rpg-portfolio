@@ -55,6 +55,30 @@ Town.creatures = (() => {
   const MIN_SPACING = 22;            // pixels between creatures at spawn
   const SPAWN_TRIES_PER_CREATURE = 60;
 
+  /**
+   * Draw one creature standing at screen (sx, sy): its shadow, its body hopping, trotting or flying, and flapping
+   * wings. Shared with the playable characters, so a chosen creature moves exactly like a wild one.
+   * Returns the y of the top of the sprite, so callers can float things above it.
+   */
+  function drawBody(c, species, sx, sy, clock, moving) {
+    const sprite = species.sprite, flying = species.gait === 'fly';
+    const still = Town.prefs.reduceMotion;   // no hopping, bobbing or wing-flapping; they still wander
+    let lift = 0;
+    if (still) lift = flying ? 11 : 0;
+    else if (species.gait === 'hop') lift = moving ? Math.abs(Math.sin(clock * 9)) * 3 : Math.sin(clock * 2) * 0.6;
+    else if (species.gait === 'trot') lift = moving ? Math.abs(Math.sin(clock * 12)) * 1.5 : 0;
+    else lift = 11 + Math.sin(clock * 3) * 2;
+    ell(c, sx, sy, flying ? 4 : 6, 2, `rgba(0,0,0,${flying ? 0.2 : 0.3})`);
+    const top = Math.round(sy - sprite.height - lift);
+    c.drawImage(sprite, Math.round(sx - sprite.width / 2), top);
+    if (flying) {
+      const flap = still ? 0 : Math.floor(clock * 14) % 2 ? -3 : 1;
+      px(c, sx - 6, top + 2 + flap, 3, 2, species.palette.L);
+      px(c, sx + 3, top + 2 + flap, 3, 2, species.palette.L);
+    }
+    return top;
+  }
+
   class Creature {
     constructor(species, x, y, rnd) {
       this.species = species;
@@ -126,24 +150,8 @@ Town.creatures = (() => {
     }
 
     draw(c, camX, camY) {
-      const { species, clock } = this;
-      const sprite = species.sprite;
       const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
-      const moving = this.state === 'walk';
-      const still = Town.prefs.reduceMotion;   // no hopping, bobbing or wing-flapping; they still wander
-      let lift = 0;
-      if (still) lift = this.flying ? 11 : 0;
-      else if (species.gait === 'hop') lift = moving ? Math.abs(Math.sin(clock * 9)) * 3 : Math.sin(clock * 2) * 0.6;
-      else if (species.gait === 'trot') lift = moving ? Math.abs(Math.sin(clock * 12)) * 1.5 : 0;
-      else lift = 11 + Math.sin(clock * 3) * 2;
-      ell(c, sx, sy, this.flying ? 4 : 6, 2, `rgba(0,0,0,${this.flying ? 0.2 : 0.3})`);
-      const top = Math.round(sy - sprite.height - lift);
-      c.drawImage(sprite, Math.round(sx - sprite.width / 2), top);
-      if (this.flying) {
-        const flap = still ? 0 : Math.floor(clock * 14) % 2 ? -3 : 1;
-        px(c, sx - 6, top + 2 + flap, 3, 2, species.palette.L);
-        px(c, sx + 3, top + 2 + flap, 3, 2, species.palette.L);
-      }
+      const top = drawBody(c, this.species, sx, sy, this.clock, this.state === 'walk');
       if (this.heartTime > 0) {
         const rise = (1.4 - this.heartTime) * 6;
         c.globalAlpha = clamp(this.heartTime * 2, 0, 1);
@@ -166,5 +174,11 @@ Town.creatures = (() => {
     return list;
   }
 
-  return { spawn };
+  const speciesByName = name => {
+    const species = SPECIES.find(s => s.name === name);
+    if (!species) throw new Error(`No creature species called "${name}". Use one of: ${SPECIES.map(s => s.name).join(', ')}.`);
+    return species;
+  };
+
+  return { spawn, speciesByName, drawBody };
 })();

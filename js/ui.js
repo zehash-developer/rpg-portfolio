@@ -66,6 +66,7 @@ Town.ui = (() => {
       map.appendChild(b);
     });
     $('btn-map').addEventListener('click', () => { handlers.click(); toggleMap(); });
+    $('btn-character').addEventListener('click', handlers.character);
     $('btn-plain').addEventListener('click', handlers.plain);
     $('btn-skip').addEventListener('click', handlers.plain);
     $('btn-sound').addEventListener('click', handlers.sound);
@@ -143,6 +144,14 @@ Town.ui = (() => {
       '<div class="p-foot"><button class="btn" id="p-again">WALK IT AGAIN</button><button class="btn" id="p-stay">STAY AND LOOK AROUND</button></div>';
   }
 
+  /** The sage's dialog: typed words, then every way to reach him. (s: data.sage, plus kind 'sage'.) */
+  function sageHtml(s) {
+    return `<div class="p-top"><span class="p-stop">${escapeHtml(s.title)}</span><button class="p-x" aria-label="Close">X</button></div>` +
+      `<h2 id="p-title">${escapeHtml(s.name)}</h2><p class="p-meta">${escapeHtml(s.role)}</p><p class="oracle-say" id="osay"></p>` +
+      `<div class="contacts" id="ocon">${contactCards(s.contacts)}</div>` +
+      '<div class="p-foot"><button class="btn" id="p-stay">FAREWELL</button></div>';
+  }
+
   function placeHtml(s, info) {
     const next = info.next;
     return `<div class="p-top"><span class="p-stop">STOP ${info.index} / ${info.total} · ${escapeHtml(mapLabel(s))}</span><button class="p-x" aria-label="Close">X</button></div>` +
@@ -177,10 +186,10 @@ Town.ui = (() => {
    */
   function openStop(s, info, cb) {
     const panel = $('panel');
-    const isOracle = s.kind === 'oracle';
+    const isOracle = s.kind === 'oracle', isSage = s.kind === 'sage';
     opener = document.activeElement;
-    panel.className = 'open' + (isOracle ? ' oracle' : s.kind === 'store' ? ' store' : '');
-    panel.innerHTML = isOracle ? oracleHtml(s, info) : placeHtml(s, info);
+    panel.className = 'open' + (isOracle || isSage ? ' oracle' : s.kind === 'store' ? ' store' : '');
+    panel.innerHTML = isOracle ? oracleHtml(s, info) : isSage ? sageHtml(s) : placeHtml(s, info);
     panelClose = cb.close;
     setBackgroundInert(true);
 
@@ -194,13 +203,13 @@ Town.ui = (() => {
       };
     });
     if (s.kind === 'store') wireScrolls(panel, cb.blip);
-    if (isOracle) {
-      const say = s.lines.join(' ') + (info.allVisited
+    if (isOracle || isSage) {
+      const say = s.lines.join(' ') + (!isOracle ? '' : info.allVisited
         ? ' You have seen every corner of the town. Well done, traveller.'
         : ' There are buildings you skipped, but the road is always open.');
       panel.querySelector('#osay').setAttribute('aria-label', say);
       typewrite($('osay'), say, cb.blip, () => $('ocon').classList.add('show'));
-      $('p-again').onclick = () => { closePanel(); cb.restart(); };
+      if (isOracle) $('p-again').onclick = () => { closePanel(); cb.restart(); };
     }
     (panel.querySelector('.primary') || panel.querySelector('.p-x')).focus();
   }
@@ -215,6 +224,101 @@ Town.ui = (() => {
     if (cb) cb();
   }
   const isPanelOpen = () => $('panel').classList.contains('open');
+
+  /* ---------- character select ---------- */
+  const PREVIEW = { w: 32, h: 34, feetX: 16, feetY: 30 };   // a card's canvas, in game pixels, and where the character's feet go
+  const ARROW_STEPS = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+  let selectLoop = null;
+  let selectCancel = null;     // what Back and Escape do while the screen is open
+
+  /**
+   * Show the roster of travellers. `characters` is Town.characters.list and `currentId` the one to start on.
+   * handlers: { choose(character), cancel() }. Arrow keys move through the grid, Enter confirms, Escape goes back.
+   */
+  function openSelect(characters, currentId, handlers) {
+    const roster = $('roster'), overlay = $('select');
+    let pickedId = currentId;
+    opener = document.activeElement;
+    roster.innerHTML = '';
+    const cards = characters.map(character => {
+      const card = document.createElement('button');
+      card.type = 'button'; card.className = 'card'; card.setAttribute('role', 'radio');
+      card.innerHTML = `<canvas width="${PREVIEW.w}" height="${PREVIEW.h}" style="aspect-ratio:${PREVIEW.w}/${PREVIEW.h}" aria-hidden="true"></canvas><span class="cname"></span>`;
+      card.querySelector('.cname').textContent = character.name;
+      roster.appendChild(card);
+      return { character, card, ctx: card.querySelector('canvas').getContext('2d') };
+    });
+
+    let dirty = true;     // reduced motion: the previews are painted once, then only when the choice changes
+    function pick(id, focus) {
+      pickedId = id;
+      dirty = true;
+      cards.forEach(({ character, card }) => {
+        const on = character.id === id;
+        card.classList.toggle('on', on);
+        card.setAttribute('aria-checked', on);
+        card.tabIndex = on ? 0 : -1;
+        if (on) {
+          $('pick-name').textContent = character.name;
+          $('pick-tagline').textContent = character.tagline;
+          if (focus) card.focus();
+        }
+      });
+    }
+    /* How many cards sit in a row. The CSS decides (5 wide, 3 on phones, 8 in landscape), so ask the browser
+       rather than keep a second copy of the number: Up and Down need it to move by a whole row. */
+    const columns = () => getComputedStyle(roster).gridTemplateColumns.split(' ').length;
+    const confirm = () => handlers.choose(characters.find(c => c.id === pickedId));
+
+    cards.forEach(({ character, card }) => {
+      card.onclick = () => pick(character.id, false);
+      card.ondblclick = confirm;
+    });
+    roster.onkeydown = e => {
+      const at = characters.findIndex(c => c.id === pickedId);
+      let next = null;
+      if (e.code === 'Enter') { e.preventDefault(); confirm(); return; }   // Enter on a card chooses it
+      if (e.code === 'Home') next = 0;
+      else if (e.code === 'End') next = characters.length - 1;
+      else if (ARROW_STEPS[e.code]) {
+        const [dx, dy] = ARROW_STEPS[e.code];
+        next = Town.gfx.clamp(at + dx + dy * columns(), 0, characters.length - 1);
+      }
+      if (next === null) return;
+      e.preventDefault();
+      pick(characters[next].id, true);
+    };
+    selectCancel = handlers.cancel;      // Escape is handled in main.js so it works wherever focus has landed
+    $('btn-confirm').onclick = confirm;
+    $('btn-back').onclick = () => handlers.cancel();
+
+    setBackgroundInert(true);
+    overlay.classList.add('open');
+    pick(pickedId, true);
+
+    const frame = ms => {
+      if (!Town.prefs.reduceMotion || dirty) {
+        dirty = false;
+        cards.forEach(({ character, ctx }) => {
+          ctx.clearRect(0, 0, PREVIEW.w, PREVIEW.h);
+          ctx.imageSmoothingEnabled = false;
+          character.draw(ctx, PREVIEW.feetX, PREVIEW.feetY, { t: ms / 1000, face: 'down', moving: character.id === pickedId });
+        });
+      }
+      selectLoop = requestAnimationFrame(frame);
+    };
+    selectLoop = requestAnimationFrame(frame);
+  }
+
+  function closeSelect() {
+    cancelAnimationFrame(selectLoop);
+    $('select').classList.remove('open');
+    setBackgroundInert(false);
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+    opener = null;
+  }
+  const isSelectOpen = () => $('select').classList.contains('open');
+  function cancelSelect() { if (selectCancel) selectCancel(); }
 
   /* ---------- plain (text-only) view, built from the content data ---------- */
   function openPlain(data, onBack) {
@@ -241,6 +345,6 @@ Town.ui = (() => {
 
   return {
     setIdentity, init, updateProgress, closeMap, isMapOpen, setSoundLabel, hideTitle, fadeHint, focusStart,
-    showPrompt, toast, announce, openStop, closePanel, isPanelOpen, openPlain, closePlain
+    showPrompt, toast, announce, openSelect, closeSelect, cancelSelect, isSelectOpen, openStop, closePanel, isPanelOpen, openPlain, closePlain
   };
 })();

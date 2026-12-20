@@ -37,11 +37,32 @@ Town.people = (() => {
     hair: ['...oooo...', '..ohhhho..', '.ohhhhhho.', '.ohhhsssso', '.ohhsssseo', '..ohssssso', '....osso..'],
     hat: ['..oooooo..', '.oHHHHHHo.', 'oHHHHHHHHo', '.ohhhsssso', '.ohhsssseo', '..ohssssso', '....osso..']
   };
-  /** Seen from behind, the face rows (3 to 5) show the back of the head: swap skin and eyes for hair. */
+  /* Extra looks for the playable characters and the sage. Add a head here and name it in an outfit's `head`. */
+  HEAD_FRONT.long = ['...oooo...', '..ohhhho..', '.ohhhhhho.', 'ohhsssshho', 'ohhessehho', 'ohhsssshho', 'ohhossohho'];
+  HEAD_SIDE.long = ['...oooo...', '..ohhhho..', '.ohhhhhho.', 'ohhhhsssso', 'ohhhsssseo', 'ohhhhssso.', 'ohhh.osso.'];
+  HEAD_FRONT.tall = ['...oHHo...', '..oHHHHo..', 'oHHHHHHHHo', '.ohssssho.', '.osesseso.', '.osssssso.', '...osso...'];
+  HEAD_SIDE.tall = ['...oHHo...', '..oHHHHo..', 'oHHHHHHHHo', '.ohhhsssso', '.ohhsssseo', '..ohssssso', '....osso..'];
+  HEAD_FRONT.sage = ['...oHHo...', '..oHHHHo..', 'oHHHHHHHHo', '.ohssssho.', '.osesseso.', '.owwwwwwo.', '..owwwwo..'];
+  HEAD_SIDE.sage = ['...oHHo...', '..oHHHHo..', 'oHHHHHHHHo', '.ohhhsssso', '.ohhsssseo', '..ohswwwwo', '....owwwo.'];
+
+  /** Seen from behind, the face rows (3 to 5) show the back of the head: swap skin, eyes and beard for hair. */
   const HEAD_BACK = Object.fromEntries(Object.entries(HEAD_FRONT).map(([headgear, rows]) =>
-    [headgear, rows.map((row, i) => (i >= 3 && i <= 5 ? row.replace(/[se]/g, 'h') : row))]));
+    [headgear, rows.map((row, i) => (i >= 3 && i <= 5 ? row.replace(/[sew]/g, 'h') : row.replace(/w/g, 'h')))]));
 
   const BODY_FRONT = ['.otttttto.', 'otttttttto', 'osttttttso', 'osttttttso', '.oppppppo.', '.oppppppo.'];
+  const BODY_FRONT_LONG = ['ohhtttthho', 'ohttttttho', 'osttttttso', 'osttttttso', '.oppppppo.', '.oppppppo.'];
+  const BODY_FRONT_SAGE = ['.owwwwwwo.', 'otwwwwwwto', 'osttttttso', 'osttttttso', '.oppppppo.', '.oppppppo.'];
+  const BODY_SIDE_SAGE = ['..owwwwwo.', '.otwwwwwo.', '.otttttto.', '.ottttttso', '..oppppo..', '..oppppo..'];
+  /* What each head needs and brings with it. `head` in an outfit picks a row of this table:
+       head   body (front / side)              outfit keys it needs
+       hair   plain                            hair
+       hat    plain                            hair, hat
+       long   hair falls over the shoulders    hair
+       tall   plain                            hat (a pointed hat), hair
+       sage   a beard over the chest           hat, beard, hair */
+  const BODY_FRONT_FOR = { long: BODY_FRONT_LONG, sage: BODY_FRONT_SAGE };
+  const BODY_SIDE_FOR = { sage: BODY_SIDE_SAGE };
+  const HEADS_WITH_HAT = ['hat', 'tall', 'sage'];
   const BODY_SIDE = ['..ottttto.', '.otttttto.', '.otttttto.', '.ottttttso', '..oppppo..', '..oppppo..'];
   const LEGS_FRONT = {
     idle: ['..opp.ppo.', '..opp.ppo.', '..obb.bbo.'],
@@ -53,14 +74,31 @@ Town.people = (() => {
     step: ['..oppppo..', '.opp..ppo.', '.obb..bbo.'],
     pass: ['..oppppo..', '...oppo...', '...obbo...']
   };
+  /** A long robe hides the legs: the same three rows in every pose, with only the boots showing. */
+  const ROBE_FRONT = ['.oppppppo.', '.oppppppo.', '.obbbbbbo.'];
+  const ROBE_SIDE = ['..oppppo..', '..oppppo..', '..obbbbo..'];
+  const ROBE_LEGS_FRONT = { idle: ROBE_FRONT, step: ROBE_FRONT, pass: ROBE_FRONT };
+  const ROBE_LEGS_SIDE = { idle: ROBE_SIDE, step: ROBE_SIDE, pass: ROBE_SIDE };
   /** Pose sequence while walking. In the front and back views the third frame is mirrored so the other foot leads. */
   const WALK_CYCLE = ['step', 'pass', 'step', 'pass'];
   const MIRRORED_FRAME = 2;
 
-  /** Every view and pose of one villager, as tiny canvases. */
+  /**
+   * Every view and pose of one figure, as tiny canvases.
+   * outfit: { skin, hair, shirt, pants, hat?, beard?, head?: 'hair'|'hat'|'long'|'tall'|'sage', robe?: true }.
+   * `head` defaults to 'hat' when there is a hat, else 'hair'.
+   */
   function buildSprites(outfit) {
-    const palette = { o: OUTLINE, h: outfit.hair, H: outfit.hat, s: outfit.skin, e: EYE, t: outfit.shirt, p: outfit.pants, b: BOOTS };
-    const headKind = outfit.hat ? 'hat' : 'hair';
+    const palette = { o: OUTLINE, h: outfit.hair, H: outfit.hat, s: outfit.skin, e: EYE, t: outfit.shirt, p: outfit.pants, b: BOOTS, w: outfit.beard };
+    const headKind = outfit.head || (outfit.hat ? 'hat' : 'hair');
+    if (!HEAD_FRONT[headKind]) throw new Error(`Unknown head "${headKind}". Use one of: ${Object.keys(HEAD_FRONT).join(', ')}.`);
+    // The sprite palette skips any letter with no colour, so a missing colour doesn't fail: it quietly paints nothing.
+    if (HEADS_WITH_HAT.includes(headKind) && !outfit.hat) console.warn(`The "${headKind}" head needs outfit.hat; it would have no hat.`);
+    if (headKind === 'sage' && !outfit.beard) console.warn('The "sage" head needs outfit.beard; it would have no beard.');
+    const bodyFront = BODY_FRONT_FOR[headKind] || BODY_FRONT;
+    const bodyBack = bodyFront.map(row => row.replace(/w/g, 't'));           // a beard only shows from the front
+    const bodySide = BODY_SIDE_FOR[headKind] || BODY_SIDE;
+    const legsFront = outfit.robe ? ROBE_LEGS_FRONT : LEGS_FRONT, legsSide = outfit.robe ? ROBE_LEGS_SIDE : LEGS_SIDE;
     const poses = (head, body, legs) => Object.fromEntries(Object.keys(legs).map(pose => {
       const rows = [...head, ...body, ...legs[pose]];
       // spriteFrom trusts its rows, so a ragged one would just draw crooked: say so loudly instead.
@@ -68,10 +106,28 @@ Town.people = (() => {
       return [pose, spriteFrom(rows, palette)];
     }));
     return {
-      down: poses(HEAD_FRONT[headKind], BODY_FRONT, LEGS_FRONT),
-      up: poses(HEAD_BACK[headKind], BODY_FRONT, LEGS_FRONT),
-      side: poses(HEAD_SIDE[headKind], BODY_SIDE, LEGS_SIDE)
+      down: poses(HEAD_FRONT[headKind], bodyFront, legsFront),
+      up: poses(HEAD_BACK[headKind], bodyBack, legsFront),
+      side: poses(HEAD_SIDE[headKind], bodySide, legsSide)
     };
+  }
+
+  /** Draw a figure with its feet at screen (sx, sy): the right view and walk pose, mirrored where needed. */
+  function drawFigure(c, sprites, sx, sy, face, moving, clock) {
+    const view = face === 'left' || face === 'right' ? 'side' : face;
+    const frame = Math.floor(clock * WALK_FPS) % WALK_CYCLE.length;
+    const pose = moving && !Town.prefs.reduceMotion ? WALK_CYCLE[frame] : 'idle';   // reduced motion: glide, no leg cycle
+    const sprite = sprites[view][pose];
+    const mirror = view === 'side' ? face === 'left' : moving && frame === MIRRORED_FRAME;
+    const top = sy - sprite.height - (moving && pose === 'pass' ? 1 : 0);
+    ell(c, sx, sy, 5, 2, 'rgba(0,0,0,.3)');
+    if (mirror) {
+      c.save(); c.translate(sx, 0); c.scale(-1, 1);
+      c.drawImage(sprite, -Math.round(sprite.width / 2), top);
+      c.restore();
+    } else {
+      c.drawImage(sprite, sx - Math.round(sprite.width / 2), top);
+    }
   }
 
   function randomOutfit(rnd) {
@@ -180,22 +236,7 @@ Town.people = (() => {
     rest() { this.state = 'idle'; this.wait = 1.5 + this.rnd() * 4; }
 
     draw(c, camX, camY) {
-      const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
-      const moving = this.state === 'walk';
-      const view = this.face === 'left' || this.face === 'right' ? 'side' : this.face;
-      const frame = Math.floor(this.clock * WALK_FPS) % WALK_CYCLE.length;
-      const pose = moving && !Town.prefs.reduceMotion ? WALK_CYCLE[frame] : 'idle';   // reduced motion: glide, no leg cycle
-      const sprite = this.sprites[view][pose];
-      const mirror = view === 'side' ? this.face === 'left' : moving && frame === MIRRORED_FRAME;
-      const top = sy - sprite.height - (moving && pose === 'pass' ? 1 : 0);
-      ell(c, sx, sy, 5, 2, 'rgba(0,0,0,.3)');
-      if (mirror) {
-        c.save(); c.translate(sx, 0); c.scale(-1, 1);
-        c.drawImage(sprite, -Math.round(sprite.width / 2), top);
-        c.restore();
-      } else {
-        c.drawImage(sprite, sx - Math.round(sprite.width / 2), top);
-      }
+      drawFigure(c, this.sprites, Math.round(this.x - camX), Math.round(this.y - camY), this.face, this.state === 'walk', this.clock);
     }
 
     /** The speech bubble. Drawn in a second pass so no tree or roof ever covers it. */
@@ -203,6 +244,35 @@ Town.people = (() => {
       if (this.sayTime <= 0) return;
       Town.gfx.speechBubble(c, Math.round(this.x - camX), Math.round(this.y - camY) - BUBBLE_ABOVE_FEET, this.sayLines);
     }
+  }
+
+  const SAGE_OUTFIT = { skin: '#e0a878', hair: '#e8e8f0', beard: '#e8e8f0', shirt: '#3a2c7a', pants: '#3a2c7a', hat: '#3a2c7a', head: 'sage', robe: true };
+
+  /** Hashim Raza, the sage by the Oracle. He doesn't wander: he waits, glows faintly, and opens his own dialog. */
+  class Sage extends Person {
+    constructor(spec, x, y, onTalk, rnd) {
+      super({ role: spec.name, outfit: SAGE_OUTFIT, lines: [''], speed: 0, where: { x, y }, rnd });
+      this.spec = spec;
+      this.onTalk = onTalk;
+    }
+
+    get prompt() { return `Talk to ${this.spec.name}  [E]`; }
+
+    update(dt) { this.clock += dt; }
+
+    interact(audio) { audio.blip(); this.onTalk(); }
+
+    draw(c, camX, camY) {
+      const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
+      drawFigure(c, this.sprites, sx, sy, 'down', false, this.clock);
+      if (!Town.prefs.reduceMotion && Math.floor(this.clock * 2) % 2 === 0) Town.gfx.px(c, sx + 7, sy - 22, 1, 1, '#ffe98a');   // a twinkle beside his hat
+    }
+  }
+
+  /** Put the sage beside the Oracle. `spec` is data.sage; `onTalk` opens his dialog (main.js owns dialogs). */
+  function createSage(world, spec, onTalk, rnd) {
+    const { x, y } = world.oracle.sageSpot;       // chosen, and lit, by layout.js
+    return new Sage(spec, x, y, onTalk, rnd);
   }
 
   /** Populate the town: walkers spread along the whole road, loiterers beside the buildings' doors. */
@@ -233,5 +303,5 @@ Town.people = (() => {
     return people;
   }
 
-  return { spawn };
+  return { spawn, createSage, buildSprites, drawFigure };
 })();
