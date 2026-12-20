@@ -99,5 +99,26 @@ Town.gfx = (() => {
     lines.forEach((line, i) => c.fillText(line, left + 5, tailY - h + 4 + i * SPEECH_LINE_HEIGHT));
   }
 
-  return { clamp, dist, mulberry, px, disc, ell, shade, spriteFrom, line, bobber, wrapText, speechBubble };
+  /* A tiny 3x5 pixel font for small signs where the 8px plaque font would be huge. Capital letters only; each glyph is five rows of
+     three bits, and letters are spaced one pixel apart. */
+  const TINY_GLYPHS = {
+    A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+    F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010',
+    K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010',
+    P: '110101110100100', Q: '010101101111011', R: '110101110101101', S: '011100010001110', T: '111010010010010',
+    U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111'
+  };
+  const TINY_WIDTH = 3, TINY_HEIGHT = 5, TINY_ADVANCE = 4;
+  /** How wide `text` is in the tiny font. */
+  const tinyWidth = text => Math.max(0, text.length * TINY_ADVANCE - 1);
+  /** Draw `text` in the tiny font with its top-left at (x, y). Characters it has no glyph for are left blank. */
+  function tinyText(c, x, y, text, colour) {
+    [...text.toUpperCase()].forEach((ch, i) => {
+      const bits = TINY_GLYPHS[ch];
+      if (!bits) return;
+      for (let k = 0; k < bits.length; k++) if (bits[k] === '1') px(c, x + i * TINY_ADVANCE + (k % TINY_WIDTH), y + Math.floor(k / TINY_WIDTH), 1, 1, colour);
+    });
+  }
+
+  return { clamp, dist, mulberry, px, disc, ell, shade, spriteFrom, line, bobber, wrapText, speechBubble, tinyText, tinyWidth, TINY_HEIGHT };
 })();

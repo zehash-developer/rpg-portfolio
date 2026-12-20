@@ -352,10 +352,10 @@ Town.scenery = (() => {
   /* ---------- the signpost near the start ---------- */
   /* The signpost stands beside the road near the start, at the first clear spot from `signpostFrom`. */
   const WAYPOST = {
-    setback: 30,          // from the road's centre line to the post's foot (road radius 13 plus room for its arms)
+    setback: 42,          // from the road's centre line to the post's foot: its top (about 27px up) must stay clear of the road's edge (13)
     sides: [1, -1],       // south of the road first, then north
     sideways: 24,         // a target this close to straight ahead (in x) gets a straight arm, not an east or west one
-    w: 56, h: 14,         // the footprint it needs, arms included
+    w: 40, h: 12,         // the footprint it needs, arms included
     search: 90, step: 3   // how far along the road to look, and in what steps (road points)
   };
   const WAYPOST_TARGETS = ['ranch', 'lake', 'oracle'];   // the arms, top to bottom; labels are data.scenery.waypost.labels (6 letters at most); props.js sizes the post to fit
