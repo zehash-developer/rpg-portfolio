@@ -59,6 +59,18 @@ Town.gfx = (() => {
     return canvas;
   }
 
+  /** A straight line of 1px dots from (x0, y0) to (x1, y1): fishing rods and lines. */
+  function line(c, x0, y0, x1, y1, color) {
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
+    for (let i = 0; i <= steps; i++) px(c, Math.round(x0 + (x1 - x0) * i / steps), Math.round(y0 + (y1 - y0) * i / steps), 1, 1, color);
+  }
+
+  /** A fishing float sitting at (x, y): red below, white on top. */
+  function bobber(c, x, y) {
+    px(c, x - 1, y, 2, 2, '#d94f4f');
+    px(c, x - 1, y - 1, 2, 1, '#f4f0ff');
+  }
+
   const SPEECH_FONT = '8px "Press Start 2P", monospace';
   const SPEECH_CHAR_WIDTH = 8;
   const SPEECH_LINE_HEIGHT = 11;
@@ -87,5 +99,5 @@ Town.gfx = (() => {
     lines.forEach((line, i) => c.fillText(line, left + 5, tailY - h + 4 + i * SPEECH_LINE_HEIGHT));
   }
 
-  return { clamp, dist, mulberry, px, disc, ell, shade, spriteFrom, wrapText, speechBubble };
+  return { clamp, dist, mulberry, px, disc, ell, shade, spriteFrom, line, bobber, wrapText, speechBubble };
 })();

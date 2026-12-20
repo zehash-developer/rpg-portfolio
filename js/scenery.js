@@ -16,6 +16,8 @@
      table       umbrella (index into the umbrella colours)
      stall       canopy (index into the canopy colours), goods (index into the sets of wares)
      rug         colour (index into the rug colours)
+     barn        w (its width, walls included)
+     stallsign   label (the client's short plate, 5 characters at most)
      cafe        w (the building's width)
      log         flip
      flowerbed   w
@@ -27,17 +29,26 @@ Town.scenery = (() => {
 
   const SEED = 77;
   const WORLD_EDGE = 16;                    // keep meadow features this far inside the world
-  const TOP_EDGE = 70;
   const BUILDING_PAD = 14;                  // air between a meadow feature and any building
   const FEATURE_PAD = 8;                    // air between two features
   const ROAD_CLEARANCE = 10;                // air between a meadow feature and the road's edge
-  const POND_PAD = 10;
   const TRIES_PER_FEATURE = 600;
 
   /* Yard features, in priority order: each takes the first yard (top of the town first) that is wide enough.
      Widths include side space. Reorder this list to move things around the town. */
-  const YARD_FEATURES = [{ type: 'fountain', w: 76 }, { type: 'fleamarket', w: 140 }, { type: 'cafe', w: 124 }];
+  const YARD_FEATURES = [{ type: 'fountain', w: 80, h: 46 }, { type: 'fleamarket', w: 140, h: 160 }, { type: 'cafe', w: 124, h: 84 }];   // h is used when there is no yard and one is placed on open ground instead
   const FLEA = { ringX: 50, ringY: 36, stalls: 8, centreRise: 46, groveRise: 30 };   // the stalls stand on this ellipse round the bonfire; one slot is left open for the entrance
+  /* Bodacious Bulls: an open barn you walk into, one bull per client in a stall along its back wall, a silo beside it,
+     a farmyard in front, and a signboard. Sizes in pixels. The barn grows with the number of clients. */
+  const FARM = {
+    stall: 42, wall: 6, floorDepth: 34, wallH: 30, roofH: 36, yardDepth: 34, margin: 56,
+    siloW: 28, siloH: 92,                 // siloH is the painted height, dome and vent included
+    bullRise: 14,                         // a bull's feet stand this far in from the barn's front edge
+    partitionH: 24,                       // the low walls between stalls
+    plateRise: 46,                        // a stall's name plate sits this far above the barn's front edge
+    troughW: 28, signW: 78, signH: 32
+  };
+  const MAX_CLIENT_SIGN = 5;              // a plate is 8px per letter and a stall is 42px wide
   const GROVE_OFFSETS = [-62, -43, -22, 22, 43, 62];   // tree x offsets from the market's centre: a gap in the middle for the entrance
   const GROVE_VARIANTS = [0, 2, 1];                    // green, autumn orange, teal (see art.js treeSprites)
 
@@ -67,8 +78,10 @@ Town.scenery = (() => {
   const standingRect = (x, y, w, h) => ({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y });
 
   /**
-   * ctx: { W, H, road, roadRadius, solids (building rects), pond, yards [{x0,x1,b}], gaps [{x (centre), w, b, pocket}] }
-   * Returns { footprints, obstacles, fields, paving, items, attractions, lights, fires, trees }.
+   * ctx: { W, H, road, roadRadius, solids (building rects), lake (from lake.js: lake.hitsRect(rect, pad)), yards [{x0,x1,b}], gaps [{x (centre), w, b, pocket}], topLimit (no feature goes higher), farmSigns }
+   * ctx.farmSigns: the short plate for each client (data.farm.clients[].sign); one stall and one bull each.
+   * Returns { footprints, obstacles, fields, paving, items, attractions, lights, fires, trees, farm }.
+   *   farm        null, or { bulls: [{ index, sign, x, y }], farmer: { x, y, roam: { x, y } } } for farm.js to bring to life
    *   trees       trees the scenery wants planted ({ x, y, variant }); layout adds them to the random ones
    *   footprints  rects that trees and lamps must stay out of
    *   obstacles   rects the spirit, villagers and creatures can't walk through
@@ -78,9 +91,8 @@ Town.scenery = (() => {
    */
   function plan(ctx) {
     const rnd = mulberry(SEED);
-    const out = { footprints: [], obstacles: [], fields: [], paving: [], items: [], attractions: [], lights: [], fires: [], trees: [] };
-    const { W, H, road, roadRadius, solids, pond } = ctx;
-    const pondRect = { x0: pond.x - pond.rx, x1: pond.x + pond.rx, y0: pond.y - pond.ry, y1: pond.y + pond.ry };
+    const out = { footprints: [], obstacles: [], fields: [], paving: [], items: [], attractions: [], lights: [], fires: [], trees: [], farm: null };
+    const { W, H, road, roadRadius, solids, lake, topLimit } = ctx;     // topLimit: features go no higher than this (the mountains are above)
 
     const claim = (rect, obstacle) => { out.footprints.push(rect); if (obstacle) out.obstacles.push(obstacle); };
     const item = (type, x, y, extra) => out.items.push(Object.assign({ type, x, y }, extra));
@@ -138,23 +150,24 @@ Town.scenery = (() => {
 
     const YARD_BUILDERS = { cafe, fleamarket, fountain };
     const openYards = [...ctx.yards];     // top of the town first
+    const unhoused = [];                  // yard features that found no yard: they take open ground instead, below
     YARD_FEATURES.forEach(feature => {
       const i = openYards.findIndex(yard => yard.x1 - yard.x0 >= feature.w);
       if (i >= 0) YARD_BUILDERS[feature.type](openYards.splice(i, 1)[0]);
-      else console.warn(`No yard beside a row of buildings is wide enough for the ${feature.type} (${feature.w}px); it was left out.`);
+      else unhoused.push(feature);
     });
 
     /* ---- meadows: anywhere open ---- */
     const isFree = (rect, roadPad = ROAD_CLEARANCE) =>
-      rect.x0 >= WORLD_EDGE && rect.x1 <= W - WORLD_EDGE && rect.y0 >= TOP_EDGE && rect.y1 <= H - WORLD_EDGE &&
+      rect.x0 >= WORLD_EDGE && rect.x1 <= W - WORLD_EDGE && rect.y0 >= topLimit && rect.y1 <= H - WORLD_EDGE &&
       !solids.some(s => rectsOverlap(rect, s, BUILDING_PAD)) &&
       !out.footprints.some(f => rectsOverlap(rect, f, FEATURE_PAD)) &&
-      !rectsOverlap(rect, pondRect, POND_PAD) &&
+      !lake.hitsRect(rect, Town.lake.PAD.feature) &&
       road.every(p => distanceToRect(p, rect) >= roadRadius + roadPad);
 
     function findSpot(w, h) {
       for (let tries = 0; tries < TRIES_PER_FEATURE; tries++) {
-        const x = WORLD_EDGE + w / 2 + rnd() * (W - 2 * WORLD_EDGE - w), y = TOP_EDGE + h + rnd() * (H - TOP_EDGE - WORLD_EDGE - h);
+        const x = WORLD_EDGE + w / 2 + rnd() * (W - 2 * WORLD_EDGE - w), y = topLimit + h + rnd() * (H - topLimit - WORLD_EDGE - h);
         const rect = standingRect(x, y, w, h);
         if (isFree(rect)) return rect;
       }
@@ -162,6 +175,40 @@ Town.scenery = (() => {
     }
 
     const MEADOW_BUILDERS = {
+      farmstead(rect) {
+        const signs = ctx.farmSigns, { stall, wall, floorDepth, wallH, roofH, yardDepth, siloW, siloH } = FARM;
+        const barnW = signs.length * stall + 2 * wall, half = barnW / 2;
+        const b = rect.y1 - yardDepth, bx = rect.x0 + 4 + half;         // b: the barn's front edge, where its floor meets the yard
+        const top = b - floorDepth - wallH - roofH;
+        item('barn', bx, b, { w: barnW });
+        // The side walls and the back wall (with the roof above it) block; the floor between them is open: walk in from the front.
+        out.obstacles.push(
+          { x0: bx - half, x1: bx - half + wall, y0: top, y1: b },
+          { x0: bx + half - wall, x1: bx + half, y0: top, y1: b },
+          { x0: bx - half, x1: bx + half, y0: top, y1: b - floorDepth });
+        const bulls = signs.map((sign, i) => {
+          const x = bx - half + wall + stall * (i + 0.5);
+          item('stallsign', x, b + 1, { label: sign });
+          return { index: i, sign, x, y: b - FARM.bullRise };
+        });
+        out.lights.push({ x: bx, y: b - 34, r: 100, col: '255,190,110', a: 0.6, flicker: true });   // a lantern in the rafters
+
+        const siloX = bx + half + 20;
+        item('silo', siloX, b);
+        out.obstacles.push({ x0: siloX - siloW / 2, x1: siloX + siloW / 2, y0: b - siloH, y1: b });
+        item('haystack', siloX, b + 22); item('haystack', siloX - 24, b + 26);
+        const troughX = bx + 48;
+        item('trough', troughX, b + 22);
+        out.obstacles.push({ x0: troughX - FARM.troughW / 2, x1: troughX + FARM.troughW / 2, y0: b + 14, y1: b + 22 });
+
+        const signX = bx - 60, signY = rect.y1 - 4;                       // the signboard stands in the yard, left of the doorway
+        item('farmsign', signX, signY);
+        out.obstacles.push({ x0: signX - FARM.signW / 2, x1: signX + FARM.signW / 2, y0: signY - FARM.signH, y1: signY });
+        out.attractions.push({ type: 'farm', x: signX, y: signY + 10, cx: signX, cy: signY - 4 });
+
+        out.farm = { bulls, farmer: { x: bx + 24, y: b + 20, roam: { x: 76, y: 8 } } };
+        claim(rect);
+      },
       field(rect, feature) {
         out.fields.push({ x0: rect.x0, y0: rect.y0, x1: rect.x1 - FIELD_UNPLANTED, y1: rect.y1, crop: feature.crop });
         item('haystack', rect.x1 - FIELD_HAYSTACK_INSET, rect.y1 - 2);
@@ -199,10 +246,25 @@ Town.scenery = (() => {
       well(rect) { item('well', (rect.x0 + rect.x1) / 2, rect.y1); claim(rect, { x0: rect.x0 + 2, x1: rect.x1 - 2, y0: rect.y1 - 14, y1: rect.y1 }); },
       flowerbed(rect) { item('flowerbed', (rect.x0 + rect.x1) / 2, rect.y1, { w: rect.x1 - rect.x0 }); claim(rect); }
     };
-    MEADOW_FEATURES.forEach(feature => {
+    /* The biggest things pick their ground first: the farm, then any yard feature that had no yard, then the rest.
+       Each entry is { name, w, h, build(rect) }, so the loop below needs to know nothing about what is being placed. */
+    const queue = [];
+    ctx.farmSigns.forEach(sign => {
+      if (sign.length > MAX_CLIENT_SIGN) console.warn(`The stall plate "${sign}" is longer than ${MAX_CLIENT_SIGN} characters and will overlap its neighbour.`);
+    });
+    if (ctx.farmSigns.length) {
+      const barnWidth = ctx.farmSigns.length * FARM.stall + 2 * FARM.wall;
+      queue.push({ name: 'farm', w: barnWidth + FARM.margin, h: FARM.roofH + FARM.wallH + FARM.floorDepth + FARM.yardDepth + 6, build: rect => MEADOW_BUILDERS.farmstead(rect) });
+    }
+    unhoused.forEach(feature => queue.push({   // a yard feature with no yard: stand its yard on open ground instead
+      name: feature.type, w: feature.w, h: feature.h,
+      build: rect => YARD_BUILDERS[feature.type]({ x0: rect.x0, x1: rect.x1, b: rect.y1 - 4 })
+    }));
+    MEADOW_FEATURES.forEach(feature => queue.push({ name: feature.type, w: feature.w, h: feature.h, build: rect => MEADOW_BUILDERS[feature.type](rect, feature) }));
+    queue.forEach(feature => {
       const rect = findSpot(feature.w, feature.h);
-      if (rect) MEADOW_BUILDERS[feature.type](rect, feature);
-      else console.warn(`No room in the town for a ${feature.type}; it was left out.`);
+      if (rect) feature.build(rect);
+      else console.warn(`No room in the town for the ${feature.name} (it needs ${feature.w}x${feature.h}px of open ground); it was left out.`);
     });
 
     /* ---- benches facing the road ---- */
@@ -228,5 +290,5 @@ Town.scenery = (() => {
     return out;
   }
 
-  return { plan };
+  return { plan, FARM };
 })();

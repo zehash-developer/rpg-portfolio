@@ -11,7 +11,7 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
   ```js
   const kinds = ['education', 'work', 'project'];   // a store needs `scrolls`, so copy the real one separately if you want it
   for (const n of [0, 1, 3, 4, 7, 10, 17, 24]) {
-    const d = { ...Town.data, places: Array.from({ length: n }, (_, i) => ({ ...Town.data.places[2 + (i % 14)], kind: kinds[i % 3], sign: 'P' + i })) };
+    const d = { ...Town.data, places: Array.from({ length: n }, (_, i) => ({ ...Town.data.places[2 + (i % (Town.data.places.length - 2))], kind: kinds[i % 3], sign: 'P' + i })) };
     const w = Town.buildWorld(d); Town.art.renderWorld(w);
     console.log(n, w.W + 'x' + w.H, w.stops.length, Town.creatures.spawn(w, Town.gfx.mulberry(1)).length,
       Town.people.spawn(w, Town.gfx.mulberry(1), d.townsfolk).length, Town.props.createAttractions(w.scenery, d.scenery, Town.gfx.mulberry(1)).length);
@@ -29,18 +29,29 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 - **Actors** are everything you can interact with: creatures (`creatures.js`), villagers and the sage (`people.js`) and attractions (`props.js`). They share one interface, documented in `core.js`, so `main.js` and `renderer.js` treat them alike.
 - Geometry that two files must agree on lives in one place: `roofs.js` (roof rows), `design.js` (floor heights, window rise, tallest building, which `layout.js` uses for row spacing). Don't copy such a number into a second file.
 - `art.js` is read-only with respect to the world. Anything the renderer needs (lights, chimneys, the oracle's orb and braziers, the campfire's light and spark spot) is computed in `layout.js` or `scenery.js`.
-- Script order matters for files that read each other at load time: `gfx.js` before `roofs`, `design`, `buildings` and `props`; `people.js` and `creatures.js` before `characters.js` (which builds sprites as it loads); `content.js` before `main.js`. `layout`, `art`, `scenery` and `props` only call each other at run time.
+- Script order matters for files that read each other at load time: `gfx.js` before `roofs`, `design`, `buildings` and `props`; `people.js` and `creatures.js` before `characters.js` (which builds sprites as it loads); `scenery.js` before `props.js` runs (the barn painter reads its `FARM` sizes); `content.js` before `main.js`. `layout`, `art`, `scenery`, `props`, `lake` and `cliffs` only call each other at run time (when `buildWorld` runs from `main.js`), so their order does not matter.
+- The lake, the farm and the mountains are built by name: `layout.js` calls `Town.lake.plan` and `Town.cliffs.plan`, and `main.js` assembles the actor list from `creatures`, `people`, `attractions`, `sage`, `farm` and `lake`. A new world feature of that kind is a small edit in both files today.
 
 ## How to add things
 
 - **A place**: one entry in `places` in `content.js`. Keep `sign` to 9 characters and any `wall`/`roof` override to `#rrggbb`.
-- **A kind of building**: add it to `KNOWN_KINDS` and the look rules in `design.js`; `buildings.js` paints it, and `ui.js` shows its dialog (see how `store` does it). An unknown kind is warned about and drawn as `work`.
+- **A kind of building**: four files today. `design.js` (add it to `KNOWN_KINDS` and the look rules), `layout.js` (the chimney rule, where `store` is special-cased), `buildings.js` (any trim, see `drawHouse`) and `ui.js` (its dialog class and body, see how `store` does it). An unknown kind is warned about and drawn as `work`. (A single `kinds` record per kind would make this one file; see the structural review notes below.)
 - **A roof style**: one case in `Town.roofs.halfWidth`, plus its height in `design.js`'s `ROOF_HEIGHT`.
 - **A creature species**: one row in `SPECIES` in `creatures.js`. A flying one needs an `L` colour for its wings.
 - **A playable character**: one row in `list` in `characters.js`, drawn by one of its four renderers (a person from an outfit, a creature species, a spirit palette, or a single sprite). The select screen lays out any number of cards; keep names short and the tagline under about 50 characters. A new person look needs a head (and maybe a body) in `people.js`, named by the outfit's `head`.
+- **A farm client** (a bull in the barn): one entry in `data.farm.clients` in `content.js` (`sign` is the 5-character plate over its stall, no dates). The barn grows by one stall per client. Bulls are made by `farm.js` from `world.scenery.farm.bulls`; the farm's own wording (barn plaque, yard signboard of two short lines) is `data.scenery.farm`. About ten clients is the most the barn can hold before it is wider than the world; the console says so if the farm can't be placed.
+- **The lake** (`lake.js`): its shape is a union of rectangles (`SHAPE`) measured from the world's south-east corner, so it follows the world's size and has straight shores with square corners. Everything that must stay off the water asks `lake.contains(x, y, pad)` or `lake.hitsRect(rect, pad)`, using the named distances in `Town.lake.PAD` (tree, lamp, walk, feature); the dock is the only walkable water (`lake.onDock`). The world's `lake` provides `rects, bounds, contains, hitsRect, depthAt, dock, onDock, boats, fisher, bobber` to layout, scenery, art and the renderer. The fisher's lines are `data.lake.fisher`. `lake.js` warns if the dock never meets the water or a boat isn't in open water.
+- **The mountains** (`cliffs.js`): a strip along the top of the world (`CLIFF_BAND` in `layout.js`, which also shifts the whole town down by that much). `cliffs.plan(W, band)` gives `contains(x, y, pad)` for collision (the mountains are a wall) and `paint` draws it from small functions: sky, two ranges, the rock face, boulders and a cave mouth. Scenery stays below `topLimit`; trees stay below the cliff's foot.
 - **The sage** (Hashim Raza by the Oracle): his words and links are `data.sage` in `content.js`; his look is `SAGE_OUTFIT` in `people.js`. Contact links are defined once (`CONTACT_LINKS`) and shared with the Oracle.
-- **A yard or meadow feature** (something like the cafe or the campfire): list it in `scenery.js`, give it a builder there, paint it in `props.js`, and put what it says in `data.scenery`. If you can use it, make it an attraction in `props.js`.
+- **A yard or meadow feature** (something like the cafe or the campfire), three files and several parallel tables:
+  - `scenery.js`: list it in `YARD_FEATURES` or `MEADOW_FEATURES`, give it a builder in `YARD_BUILDERS` or `MEADOW_BUILDERS`, and add any new item `type` and its extra fields to the item comment at the top.
+  - `props.js`: paint each item type in `ITEMS` (and `PAVING` if it lays ground cover). If you can use it, make it an attraction: `DRAWERS` (how it draws itself), `TAP_AREA` and `BUBBLE_HEIGHT`. A missing entry in those tables does not fail: it silently uses a default size or bubble height, so check the feature looks right.
+  - `content.js`: what it says goes in `data.scenery`.
 - State machine in `main.js`: `title -> select -> play <-> dialog`, plus `plain` for the text view. `select` (the character screen) can also be entered from `play`.
+
+## What is and isn't checked
+
+`node --check` on every file is the only automated check, and the layout stress test above is run by hand. Both are cheap; run them before every commit. There are no unit tests yet. The biggest functions (`Town.buildWorld` in `layout.js`, `plan` in `scenery.js`, the `ITEMS` table in `props.js`) are the ones that most need splitting into small steps before tests are worth writing.
 
 ## Conventions
 

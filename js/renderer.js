@@ -76,7 +76,7 @@ class Renderer {
 
     c.fillStyle = '#150f38'; c.fillRect(0, 0, this.width, this.height);
     c.drawImage(this.worldCanvas, -cx, -cy);
-    this.drawPondSparkle(c, cx, cy, t);
+    Town.lake.sparkle(c, world.lake, cx, cy, t, visible);
 
     // Everything that stands in the scene is drawn back to front by its feet (y), so things overlap correctly.
     const drawList = [];
@@ -92,13 +92,6 @@ class Renderer {
     this.drawOrb(c, oracle.orb, cx, cy, t);
     this.drawMarkers(c, visited, cx, cy, t);
     this.applyLighting(c, cx, cy, t, player);
-  }
-
-  drawPondSparkle(c, cx, cy, t) {
-    const { pond } = this.world;
-    for (let i = 0; i < 5; i++) {
-      if (Math.sin(t * 2 + i * 2) > 0.5) px(c, Math.round(pond.x - 36 + i * 18 - cx), Math.round(pond.y - 8 + (i % 3) * 7 - cy), 3, 1, '#d8f6ff');
-    }
   }
 
   drawTree(c, tree, cx, cy) {

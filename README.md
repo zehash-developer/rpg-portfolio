@@ -4,6 +4,8 @@ A pixel-art RPG portfolio. You choose one of fifteen travellers (people, creatur
 
 Plain HTML, CSS and JavaScript. No build step, no dependencies.
 
+**New here?** The code is small plain JavaScript, split into modules by job (layout, scenery, painters, actors, UI). [`AGENTS.md`](AGENTS.md) explains how it fits together, the order scripts load in, and has a recipe for each common change: adding a building, a creature, a character, a scenery feature or a farm client. The world is built from `js/content.js` by `Town.buildWorld`, painted once into an offscreen canvas, and drawn each frame with the actors on top.
+
 ## Run it
 
 Serve the folder with any static server and open it in a browser:
@@ -17,7 +19,7 @@ Opening `index.html` straight from disk also works in most browsers, but a serve
 
 ## Edit the content
 
-Everything visitors read lives in [`js/content.js`](js/content.js). Each entry in `places` becomes one building, in travel order (oldest first, so the road ends at the current role). Add an entry and the town grows; up to four buildings stand in each row, spread evenly. Entries can be `work`, `education`, `project` or `store` (the scroll shop, which shows its `scrolls` as old scrolls you unroll). The same file holds the villagers' trades and lines (`townsfolk`) and what the cafe, fountain, campfire and other attractions say (`scenery`). See the comment at the top of that file for the fields.
+Everything visitors read lives in [`js/content.js`](js/content.js). Each entry in `places` becomes one building, in travel order (oldest first, so the road ends at the current role). Add an entry and the town grows; up to four buildings stand in each row, spread evenly. Entries can be `work`, `education`, `project` or `store` (the scroll shop, which shows its `scrolls` as old scrolls you unroll). The same file holds the villagers' trades and lines (`townsfolk`), what the cafe, fountain, campfire and other attractions say (`scenery`), and the cattle farm (`farm`): Bodacious Bulls, est. 2018, a barn you can walk into with one bull per contract client (`farm.clients`, which carry no dates) and a farmer with a pitchfork. See the comment at the top of that file for the fields.
 
 ## Controls
 
@@ -52,6 +54,9 @@ GitHub Pages, from the `main` branch, root folder. `.nojekyll` is included. For 
 | `js/props.js` | Paints the scenery, and runs the attractions you can use |
 | `js/people.js` | The villagers, the figure sprite builder, and Hashim the sage |
 | `js/characters.js` | The fifteen playable travellers and how each is drawn |
+| `js/farm.js` | Bodacious Bulls: the bulls in the barn (one per client) and the farmer |
+| `js/lake.js` | The lake in the south-east corner: stepped shore, dock, boats, shimmer and the fisher's spot |
+| `js/cliffs.js` | The mountains along the north edge: peaks, rock face, boulders and a cave |
 | `js/art.js` | Paints the ground, road and pond, then calls the painters above, once, into an offscreen canvas |
 | `js/renderer.js`, `js/particles.js` | Per-frame drawing, dusk lighting, effects |
 | `js/creatures.js`, `js/player.js` | The actors |

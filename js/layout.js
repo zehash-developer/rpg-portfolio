@@ -13,18 +13,22 @@ Town.buildWorld = function buildWorld(data) {
   const POCKET_CHANCE = 0.25, POCKET_GAP = 30;
   const YARD_PAD = 18, YARD_MIN = 76;       // empty stretch beside a row's last building: gap to it, and the narrowest worth using
   const SAGE_OFFSET = { dx: 112, dy: 14 };  // Hashim the sage stands on the road just east of the Oracle's steps (people.js places him here)
-  const ORACLE_FORECOURT = 90;            // land below the last road: the Oracle's own space
-  const COUNTRYSIDE_DEPTH = 130;            // open land below that, where the farm fields can go
+  const TREE_CROWN = 36;                    // how far a tree's leaves rise above its base (the sprite is 36 tall)
+  const ORACLE_FORECOURT = 90;           // land below the last road: the Oracle's own space
+  const COUNTRYSIDE_DEPTH = 330;            // open land below that: room for the farm, the fields, the camp and the playground
   const SIDE_MARGIN = 70;                   // world edge to the first building: room for the road to turn
   const GATE_X = 62, GATE_SPACE = 28;       // the gate stands left of the first building on row 0
-  const MIN_WORLD_WIDTH = 460;              // keeps the oracle clear of the pond even in a tiny town
+  const MIN_WORLD_WIDTH = 460;              // keeps the world wide enough for the oracle, the countryside and the lake even in a tiny town
   const ROAD_PAD = 45;
   const ROAD_RADIUS = 13;                   // half the painted road width; art.js draws the road with discs this big
   const DOOR_SETBACK = 20;                  // a building's base sits this far above the road centre line
   const ROW_CLEARANCE = 12;                 // air between the tallest roof and the road above it
   /* Rows are spaced so the tallest building design.js can produce still clears the road above it. */
   const ROW_GAP = Town.design.MAX_FACADE_HEIGHT + DOOR_SETBACK + ROAD_RADIUS + ROW_CLEARANCE;
-  const FIRST_ROAD_Y = ROW_GAP;             // the same headroom above the first row of buildings
+  const CLIFF_BAND = 130;                   // the strip of mountains along the top of the world (cliffs.js paints it)
+  const SCENERY_BELOW_CLIFF = 20;           // scenery features keep this far below the mountain band
+  const CLIFF_TREE_PAD = 6;                // a tree's base keeps this far below the cliff's foot
+  const FIRST_ROAD_Y = ROW_GAP + CLIFF_BAND;   // the mountains, then the same headroom above the first row of buildings
   const MAX_SIGN = 9;
   const DOOR_REACH = 20;
   const ORACLE_REACH = 30;
@@ -63,6 +67,7 @@ Town.buildWorld = function buildWorld(data) {
   const finalY = roadY(rowCount);
   const H = finalY + ORACLE_FORECOURT + COUNTRYSIDE_DEPTH;
   const rowDir = row => (row % 2 === 0 ? 1 : -1);
+  const cliffs = Town.cliffs.plan(W, CLIFF_BAND);
 
   /* Each place's centre x and row. East-bound rows grow from the left edge, west-bound from the right. */
   const slots = [];
@@ -219,13 +224,12 @@ Town.buildWorld = function buildWorld(data) {
     }
   });
 
-  /* ---- pond sits beside the oracle, opposite the last road turn ---- */
-  const lastRowEast = rowDir(rowCount - 1) > 0;
-  const pond = { x: lastRowEast ? 110 : W - 110, y: roadY(rowCount - 1) + 105, rx: 48, ry: 20 };
-  const inPondArea = (x, y, pad) => ((x - pond.x) / (pond.rx + pad)) ** 2 + ((y - pond.y) / (pond.ry + pad)) ** 2 < 1;
+  /* ---- the lake fills the south-east corner; lake.js knows its shape, its dock and where to stand on it ---- */
+  const lake = Town.lake.plan(W, H);
 
   /* ---- scenery: fountain, cafe, fields, benches and the rest. Placement only; props.js paints it. ---- */
-  const scenery = Town.scenery.plan({ W, H, road, roadRadius: ROAD_RADIUS, solids, pond, yards, gaps: gapSpots });
+  const farmSigns = ((data.farm && data.farm.clients) || []).map(client => client.sign);
+  const scenery = Town.scenery.plan({ W, H, road, roadRadius: ROAD_RADIUS, solids, lake, yards, gaps: gapSpots, farmSigns, topLimit: CLIFF_BAND + SCENERY_BELOW_CLIFF });
   lights.push(...scenery.lights);
   const inFootprint = (x, y, padX, padTop, padBottom) =>
     scenery.footprints.some(f => x > f.x0 - padX && x < f.x1 + padX && y > f.y0 - padTop && y < f.y1 + padBottom);
@@ -237,8 +241,8 @@ Town.buildWorld = function buildWorld(data) {
     const x = 14 + rnd() * (W - 28), y = 26 + rnd() * (H - 40);
     if (roadDistance(x, y) < 26) continue;
     if (solids.some(r => x > r.x0 - 18 && x < r.x1 + 18 && y > r.y0 - 14 && y < r.y1 + 22)) continue;
-    if (inPondArea(x, y, 14)) continue;
-    if (inFootprint(x, y, 16, 18, 6)) continue;      // a tree is wide and tall, so keep its crown off the scenery too
+    if (lake.contains(x, y, Town.lake.PAD.tree) || cliffs.contains(x, y, CLIFF_TREE_PAD)) continue;
+    if (inFootprint(x, y, 16, 18, TREE_CROWN)) continue;   // a tree's crown rises above its base, so a tree just below a feature would grow over it
     if (trees.some(t => Math.hypot(t.x - x, t.y - y) < 17)) continue;
     const roll = rnd();
     const variant = roll < 0.62 ? 0 : roll < 0.8 ? 1 : roll < 0.92 ? 2 : 3;
@@ -260,7 +264,7 @@ Town.buildWorld = function buildWorld(data) {
     !solids.some(r => x > r.x0 - 6 && x < r.x1 + 6 && y > r.y0 && y < r.y1 + 8) &&
     !trees.some(t => Math.hypot(t.x - x, t.y - y) < 10) &&
     !inFootprint(x, y, 4, 22, 4) &&
-    !inPondArea(x, y, 6);
+    !lake.contains(x, y, Town.lake.PAD.lamp);
 
   const lamps = [];
   for (let i = 14; i < road.length - 8; i += LAMP_SPACING) {
@@ -284,7 +288,8 @@ Town.buildWorld = function buildWorld(data) {
   };
   const blocked = (x, y) => {
     if (x < 10 || x > W - 10 || y < 24 || y > H - 10) return true;
-    if (inPondArea(x, y, 4)) return true;
+    if (cliffs.contains(x, y, 2)) return true;                          // the mountains are a wall
+    if (lake.contains(x, y, Town.lake.PAD.walk) && !lake.onDock(x, y)) return true;     // water blocks you, except on the dock
     for (const r of solids) {
       if (x > r.x0 - 3 && x < r.x1 + 3 && y > r.y0 + 8 && y < r.y1 + 2) return true;
     }
@@ -299,7 +304,7 @@ Town.buildWorld = function buildWorld(data) {
     Math.abs(p.x - s.x) < (s.kind === 'oracle' ? ORACLE_REACH : DOOR_REACH) && p.y > s.b - 2 && p.y < s.b + 30);
 
   return {
-    W, H, rows: rowCount, road, stops, pond, trees, lamps, lights, chimneys, scenery,
+    W, H, rows: rowCount, road, stops, lake, cliffs, trees, lamps, lights, chimneys, scenery,
     sceneryText: data.scenery || {},     // what the attractions say, kept with the world so painters and actors read the same copy
     oracle: stops[stops.length - 1], spawn: road[4],
     blocked, nearestRoadIndex, stopAt, stopNear,

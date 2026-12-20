@@ -167,6 +167,57 @@ Town.props = (() => {
       px(g, x - 8, y - 4, 2, 4, WOOD_DARK); px(g, x + 6, y - 4, 2, 4, WOOD_DARK);          // chairs
       ell(g, x, y - 16, 11, 4, a); for (let i = -10; i <= 10; i += 4) px(g, x + i, y - 17, 2, 3, b);
     },
+    /* The open barn. You see into it from the front: a straw floor, the back wall with a plate over each stall, the
+       partitions between stalls, and the roof above. Its sizes come from scenery.js so the two can't drift apart. */
+    barn(g, it, text) {
+      const { wall, floorDepth, wallH, roofH, stall } = Town.scenery.FARM;
+      const { x, y: b, w } = it, half = w / 2, left = x - half, backTop = b - floorDepth - wallH, roofTop = backTop - roofH;
+      px(g, left, b - floorDepth, w, floorDepth, '#c9a860');                                 // straw floor
+      for (let i = 0; i < 46; i++) px(g, left + wall + ((i * 37) % (w - 2 * wall - 4)), b - floorDepth + 3 + ((i * 11) % (floorDepth - 8)), 2, 1, '#e0c27a');
+      px(g, left, b - 2, w, 2, '#8a6a3a');
+      px(g, left, backTop, w, wallH, '#a8432f');                                              // back wall, with plank lines
+      for (let yy = backTop + 4; yy < backTop + wallH; yy += 4) px(g, left, yy, w, 1, '#8a3422');
+      px(g, left, b - floorDepth - 2, w, 2, '#5a2a1c');
+      px(g, left, backTop, wall, floorDepth + wallH, '#7a2f20'); px(g, x + half - wall, backTop, wall, floorDepth + wallH, '#7a2f20');   // side walls
+      for (let i = 1; i < Math.round((w - 2 * wall) / stall); i++) {                          // partitions between the stalls
+        const post = left + wall + stall * i;
+        px(g, post - 1, b - floorDepth + 2, 3, Town.scenery.FARM.partitionH, WOOD); px(g, post - 1, b - floorDepth + 2, 3, 2, WOOD_LIGHT);
+      }
+      for (let r = 0; r < roofH; r++) {                                                       // a gambrel roof: steep low, shallow high
+        const t = r / roofH, share = t < 0.5 ? 0.3 + 0.45 * (t / 0.5) : 0.75 + 0.25 * ((t - 0.5) / 0.5);
+        const hw = Math.round((half + 5) * share);
+        px(g, x - hw, roofTop + r, hw * 2, 1, r % 4 === 3 ? '#3a2c28' : '#5a4a3a');
+      }
+      px(g, left - 5, backTop - 2, w + 10, 3, '#2a1c18');
+      Town.buildings.drawLabel(g, x, backTop + 3, (text.farm && text.farm.sign) || '', '#ffb83d');
+    },
+    /** The little plate over a stall: the client's short name. 8px per letter, so five letters just fit a stall. */
+    stallsign(g, it) {
+      const width = it.label.length * 8 + 2, py = it.y - Town.scenery.FARM.plateRise;
+      px(g, it.x - width / 2, py - 1, width, 11, '#12082a');
+      g.font = '8px "Press Start 2P", monospace'; g.textBaseline = 'top'; g.fillStyle = '#7ee7f5';
+      g.fillText(it.label, Math.round(it.x - width / 2 + 1), py + 1);
+    },
+    silo(g, it) {
+      const { siloW, siloH } = Town.scenery.FARM, half = siloW / 2, { x, y } = it;
+      const body = siloH - 12;                                       // the rest of siloH is the dome and the vent on top
+      px(g, x - half, y - body, siloW, body, '#b0b8c8'); px(g, x - half, y - body, 6, body, '#c9d0dc'); px(g, x + half - 6, y - body, 6, body, '#8a92a6');
+      for (let yy = y - body + 10; yy < y; yy += 14) px(g, x - half, yy, siloW, 1, '#6a7288');
+      ell(g, x, y - body, half, 7, '#8a92a6'); ell(g, x, y - body - 2, half, 8, '#cfd6e2'); px(g, x - 1, y - siloH, 2, 5, '#6a7288');
+      px(g, x - half - 1, y - 2, siloW + 2, 3, STONE_DARK);
+    },
+    farmsign(g, it, text) {
+      const { signW, signH } = Town.scenery.FARM, half = signW / 2, { x, y } = it, lines = (text.farm && text.farm.board) || [];
+      px(g, x - half + 3, y - signH, 3, signH, WOOD_DARK); px(g, x + half - 6, y - signH, 3, signH, WOOD_DARK);        // posts
+      px(g, x - half, y - signH + 2, signW, 26, '#12082a'); px(g, x - half + 2, y - signH + 4, signW - 4, 22, '#6a4426');   // board
+      g.font = '8px "Press Start 2P", monospace'; g.textBaseline = 'top'; g.fillStyle = '#ffb83d';
+      lines.slice(0, 2).forEach((line, i) => g.fillText(line, Math.round(x - line.length * 4), y - 26 + i * 10));
+    },
+    trough(g, it) {
+      const w = Town.scenery.FARM.troughW, half = w / 2;
+      px(g, it.x - half, it.y - 6, w, 6, WOOD); px(g, it.x - half, it.y - 6, w, 1, WOOD_LIGHT); px(g, it.x - half + 2, it.y - 5, w - 4, 2, WATER);
+      px(g, it.x - half + 1, it.y, 2, 2, WOOD_DARK); px(g, it.x + half - 3, it.y, 2, 2, WOOD_DARK);
+    },
     rug(g, it) {
       const [base, trim] = RUGS[it.colour % RUGS.length];
       px(g, it.x - 9, it.y - 5, 18, 6, base); px(g, it.x - 9, it.y - 5, 18, 1, trim); px(g, it.x - 9, it.y, 18, 1, trim);
@@ -273,15 +324,16 @@ Town.props = (() => {
   /* Per-type tables. The sizes mirror what scenery.js claims as obstacles and footprints, so if you resize a
      painter here, change the matching numbers there. */
   /** How high above its anchor each attraction's speech bubble floats. */
-  const BUBBLE_HEIGHT = { fountain: 38, campfire: 34, bonfire: 50, swing: 40, cafe: 66, market: 44, scarecrow: 34 };
+  const BUBBLE_HEIGHT = { fountain: 38, campfire: 34, bonfire: 50, swing: 40, cafe: 66, market: 44, scarecrow: 34, farm: 44 };
   const DEFAULT_BUBBLE_HEIGHT = 34;
   /** The area a tap counts as touching (half-width, half-height), used by main.js's actorAt. */
-  const TAP_AREA = { fountain: [24, 16], campfire: [14, 14], bonfire: [20, 22], swing: [18, 18], cafe: [36, 20], market: [16, 16], scarecrow: [8, 14] };
+  const TAP_AREA = { fountain: [24, 16], campfire: [14, 14], bonfire: [20, 22], swing: [18, 18], cafe: [36, 20], market: [16, 16], scarecrow: [8, 14], farm: [40, 18] };
   const DEFAULT_TAP_AREA = [8, 8];
 
   class Attraction {
     /** `text` is data.scenery[type], or null when content.js has none: the thing is still drawn, but can't be used. */
-    constructor(spec, text, rnd) {
+    constructor(spec, text, rnd, opener) {
+      this.opener = opener || null;                   // some attractions open a dialog instead of speaking a line (the farm sign)
       this.type = spec.type;
       this.x = spec.x; this.y = spec.y;               // where you stand to use it (and its depth)
       this.cx = spec.cx; this.cy = spec.cy;           // the middle of what is drawn
@@ -310,6 +362,7 @@ Town.props = (() => {
     /** Returns the line spoken, so it can also be announced to screen readers. */
     interact(audio) {
       if (!this.text) return undefined;
+      if (this.opener) { audio.blip(); this.opener(); return undefined; }
       const lines = this.text.lines, line = lines[Math.floor(this.rnd() * lines.length)];
       this.sayTime = SPEECH_SECONDS;
       this.sayLines = wrapText(line, SPEECH_WRAP);
@@ -336,12 +389,12 @@ Town.props = (() => {
    * no lines is still drawn (the fountain, campfire and swing are painted by their actor) but can't be used, and
    * the console says which key to add.
    */
-  function createAttractions(scenery, text, rnd) {
+  function createAttractions(scenery, text, rnd, openers = {}) {
     return scenery.attractions.map(spec => {
-      const own = text[spec.type];
-      const usable = own && own.prompt && own.lines && own.lines.length;
+      const own = text[spec.type], opener = openers[spec.type];
+      const usable = own && own.prompt && (opener || (own.lines && own.lines.length));
       if (!usable) console.warn(`data.scenery.${spec.type} needs a prompt and at least one line; the ${spec.type} can't be used.`);
-      return new Attraction(spec, usable ? own : null, rnd);
+      return new Attraction(spec, usable ? own : null, rnd, opener);
     });
   }
 

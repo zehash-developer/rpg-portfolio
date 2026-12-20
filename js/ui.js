@@ -154,7 +154,9 @@ Town.ui = (() => {
 
   function placeHtml(s, info) {
     const next = info.next;
-    return `<div class="p-top"><span class="p-stop">STOP ${info.index} / ${info.total} · ${escapeHtml(mapLabel(s))}</span><button class="p-x" aria-label="Close">X</button></div>` +
+    // A real stop says "STOP 3 / 14"; something that isn't one (a bull, the farm) says whose it is instead.
+    const lead = info.total ? `STOP ${info.index} / ${info.total}` : (info.heading || '');
+    return `<div class="p-top"><span class="p-stop">${escapeHtml([lead, mapLabel(s)].filter(Boolean).join(' · '))}</span><button class="p-x" aria-label="Close">X</button></div>` +
       `<h2 id="p-title">${escapeHtml(s.title)}</h2><p class="p-meta">${metaLine(s)}</p>${s.kind === 'store' ? storeBody(s) : stopBody(s)}` +
       '<div class="p-foot">' +
       (next ? `<button class="btn primary" id="p-next">WALK TO ${escapeHtml(mapLabel(next).toUpperCase())} ▶</button>` : '') +
@@ -327,7 +329,8 @@ Town.ui = (() => {
     $('plain-body').innerHTML =
       `<h1>${escapeHtml(data.name)}</h1><p class="p-blurb">${escapeHtml(data.tagline)}</p>` +
       '<button class="btn" id="plain-back">BACK TO THE TOWN</button>' +
-      data.places.map(s => `<article><h2>${escapeHtml(s.title)}</h2><p class="p-meta">${metaLine(s)}</p>${stopBody(s)}</article>`).join('') +
+      [...data.places, ...(data.farm ? [data.farm, ...data.farm.clients] : [])]    // the farm and its clients read as places too
+        .map(s => `<article><h2>${escapeHtml(s.title)}</h2><p class="p-meta">${metaLine(s)}</p>${stopBody(s)}</article>`).join('') +
       `<article><h2>Contact</h2><p class="p-blurb">${escapeHtml(data.oracle.lines.join(' '))}</p>${list('p-points', contacts)}</article>`;
     $('plain-back').onclick = onBack;
     opener = document.activeElement;

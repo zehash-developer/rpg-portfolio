@@ -1,4 +1,4 @@
-/* Pixel art for the ground: grass, road and pond, plus the tree sprites.
+/* Pixel art for the ground: grass and road, plus the tree sprites. The lake paints itself (lake.js).
    renderWorld() paints all of the static scenery, buildings included (via buildings.js), once into an
    offscreen canvas. It only reads the world; lights, chimneys and the oracle's orb are computed by layout.js. */
 Town.art = (() => {
@@ -23,10 +23,10 @@ Town.art = (() => {
     makeTree('#d98aab', '#f0b0c8', '#bd6e90')
   ];
 
-  /* ---------- ground, road, pond ---------- */
+  /* ---------- ground and road ---------- */
   function drawGround(g, world) {
     const rnd = mulberry(11);
-    const { W, H, road, pond } = world;
+    const { W, H, road } = world;
     px(g, 0, 0, W, H, '#3a6b4c');
     for (let y = 0; y < H; y += 16) {
       for (let x = 0; x < W; x += 16) {
@@ -52,11 +52,6 @@ Town.art = (() => {
       const p = road[(rnd() * road.length) | 0];
       px(g, p.x + (rnd() - 0.5) * 20 | 0, p.y + (rnd() - 0.5) * 20 | 0, 2, 1, rnd() < 0.5 ? '#e6cc9f' : '#a8855c');
     }
-    ell(g, pond.x, pond.y, pond.rx + 3, pond.ry + 3, '#2a5a52');
-    ell(g, pond.x, pond.y, pond.rx, pond.ry, '#3b8fb0');
-    ell(g, pond.x - 5, pond.y - 3, pond.rx - 14, pond.ry - 7, '#4aa6c4');
-    for (let i = 0; i < 5; i++) ell(g, pond.x - 30 + i * 15 + (i % 2) * 5, pond.y + 6 + (i % 3) * 4, 4, 2, '#2f7a58');
-    ell(g, pond.x + 20, pond.y - 6, 5, 2, '#e98fb4');
   }
 
   /** Paint everything that never moves. Call after the plaque font has loaded. */
@@ -65,6 +60,8 @@ Town.art = (() => {
     canvas.width = world.W; canvas.height = world.H;
     const g = canvas.getContext('2d');
     drawGround(g, world);
+    Town.cliffs.paint(g, world.cliffs, world.W);
+    Town.lake.paint(g, world.lake);
     Town.props.paintGround(g, world.scenery);
     world.stops.forEach(stop => Town.buildings.draw(g, stop));
     Town.props.paintItems(g, world.scenery, world.sceneryText);

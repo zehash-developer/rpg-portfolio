@@ -4,7 +4,7 @@
    Villagers share the "actor" interface with creatures.js (prompt, canInteract, interact, bodyY),
    so main.js treats the two kinds the same way. */
 Town.people = (() => {
-  const { ell, spriteFrom, clamp, dist } = Town.gfx;
+  const { px, ell, spriteFrom, clamp, dist } = Town.gfx;
 
   const WALK_SPEED = [14, 22];            // [min, max] pixels per second
   const WALK_FPS = 6;                     // leg poses per second
@@ -166,6 +166,7 @@ Town.people = (() => {
       this.sayLines = [];
       this.sayTime = 0;
       this.home = this.walker ? null : { x: where.x, y: where.y };
+      this.roam = where.roam || { x: ROAM_X, y: ROAM_Y };     // how far a loiterer drifts from home
       const start = this.walker ? roadPoint(where.road, where.roadIndex, where.lane) : this.home;
       this.x = start.x; this.y = start.y;
     }
@@ -207,7 +208,7 @@ Town.people = (() => {
         const distance = (WALK_POINTS[0] + rnd() * (WALK_POINTS[1] - WALK_POINTS[0])) * (rnd() < 0.5 ? -1 : 1);
         this.target = clamp(Math.round(this.roadIndex + distance), 0, world.road.length - 1);
       } else {
-        const tx = this.home.x + (rnd() - 0.5) * 2 * ROAM_X, ty = this.home.y + (rnd() - 0.5) * 2 * ROAM_Y;
+        const tx = this.home.x + (rnd() - 0.5) * 2 * this.roam.x, ty = this.home.y + (rnd() - 0.5) * 2 * this.roam.y;
         if (world.blocked(tx, ty)) { this.wait = 0.5; return; }
         this.target = { x: tx, y: ty };
       }
@@ -269,6 +270,76 @@ Town.people = (() => {
     }
   }
 
+  const FARMER_OUTFIT = { skin: '#e0a878', hair: '#5a3a1c', shirt: '#c0603a', pants: '#3a4a7a', hat: '#e0c24a', head: 'hat' };   // straw hat, red shirt, blue dungarees
+  const FORK = { shaft: '#7a4a22', tines: '#c9c0d8', height: 22, reach: 6 };
+
+  /** The farmer: wanders the farmyard with a pitchfork over his shoulder, and speaks when greeted like any villager. */
+  class Farmer extends Person {
+    draw(c, camX, camY) {
+      super.draw(c, camX, camY);
+      const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
+      const x = sx + (this.face === 'left' ? -FORK.reach : FORK.reach);        // held on the side he faces; on his right from the front or back
+      px(c, x, sy - FORK.height, 1, FORK.height, FORK.shaft);
+      px(c, x - 2, sy - FORK.height, 5, 1, FORK.tines);                          // the crossbar...
+      [-2, 0, 2].forEach(dx => px(c, x + dx, sy - FORK.height - 4, 1, 4, FORK.tines));   // ...and three tines pointing up
+    }
+  }
+
+  /** The farmer for Bodacious Bulls. `spec` is data.farm.farmer; `spot` is scenery's farm.farmer ({ x, y, roam }). */
+  function createFarmer(spec, spot, rnd) {
+    return new Farmer({ role: spec.name, outfit: FARMER_OUTFIT, lines: spec.lines, speed: 12, where: { x: spot.x, y: spot.y, roam: spot.roam }, rnd });
+  }
+
+  const FISHER_OUTFIT = { skin: '#c68642', hair: '#2a1d12', shirt: '#3f6a8a', pants: '#5a4a3a', hat: '#c9873a', head: 'hat' };
+  const ROD = { handX: 6, handY: 10, tipX: 18, tipY: 26 };                // offsets from his feet to where the rod is held and where it ends
+  const CATCH_SECONDS = 1.3;                                               // how long the fish he hooks takes to leap
+
+  /** The fisher on the dock: faces the water with a rod and a bobber. Greeting him makes a fish leap. */
+  class Fisher extends Person {
+    /** `spot` is { x, y (his feet), bobber: { x, y } }. */
+    constructor(spec, spot, rnd) {
+      super({ role: spec.name, outfit: FISHER_OUTFIT, lines: spec.lines, speed: 0, where: { x: spot.x, y: spot.y }, rnd });
+      this.face = 'right';
+      this.bobber = spot.bobber;
+      this.catchTime = 0;
+    }
+
+    faceToward() {}                          // he keeps his eyes on the float, whoever speaks to him
+
+    /** Not Person.update: he never walks, so only the timers run. If Person's timers change, change these too. */
+    update(dt) {
+      this.clock += dt;
+      this.sayTime = Math.max(0, this.sayTime - dt);
+      this.catchTime = Math.max(0, this.catchTime - dt);
+    }
+
+    interact(audio, player) {
+      const line = super.interact(audio, player);
+      this.catchTime = CATCH_SECONDS;
+      return line;
+    }
+
+    draw(c, camX, camY) {
+      const sx = Math.round(this.x - camX), sy = Math.round(this.y - camY);
+      drawFigure(c, this.sprites, sx, sy, 'right', false, this.clock);
+      const tipX = sx + ROD.tipX, tipY = sy - ROD.tipY;
+      Town.gfx.line(c, sx + ROD.handX, sy - ROD.handY, tipX, tipY, FORK.shaft);                                    // the rod
+      const bx = Math.round(this.bobber.x - camX), by = Math.round(this.bobber.y - camY);
+      const dip = this.catchTime > 0 ? 2 : (!Town.prefs.reduceMotion && Math.sin(this.clock * 2) > 0.85 ? 1 : 0);
+      Town.gfx.line(c, tipX, tipY, bx, by + dip, '#d8f6ff');                                                        // the line
+      Town.gfx.bobber(c, bx, by + dip);
+      if (this.catchTime > 0) {                                                                                     // the fish leaps, in an arc
+        const u = 1 - this.catchTime / CATCH_SECONDS;
+        const fx = bx + 4 + Math.round(u * 16), fy = by - Math.round(Math.sin(u * Math.PI) * 14);
+        px(c, fx, fy, 4, 2, '#cfd6e2'); px(c, fx - 2, fy, 2, 1, '#9fb0c8');
+        if (u < 0.2) px(c, bx + 2, by + 1, 5, 1, '#d8f6ff');
+      }
+    }
+  }
+
+  /** The fisher for the lake. `spec` is data.lake.fisher; `spot` is the lake's { x, y, bobber }. */
+  const createFisher = (spec, spot, rnd) => new Fisher(spec, spot, rnd);
+
   /** Put the sage beside the Oracle. `spec` is data.sage; `onTalk` opens his dialog (main.js owns dialogs). */
   function createSage(world, spec, onTalk, rnd) {
     const { x, y } = world.oracle.sageSpot;       // chosen, and lit, by layout.js
@@ -303,5 +374,5 @@ Town.people = (() => {
     return people;
   }
 
-  return { spawn, createSage, buildSprites, drawFigure };
+  return { spawn, createSage, createFarmer, createFisher, buildSprites, drawFigure };
 })();

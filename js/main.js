@@ -22,10 +22,12 @@
   const player = new Town.Player(world.spawn.x, world.spawn.y);
   const creatures = Town.creatures.spawn(world, mulberry(23));
   const people = Town.people.spawn(world, mulberry(41), data.townsfolk);
-  const attractions = Town.props.createAttractions(world.scenery, world.sceneryText, mulberry(61));
+  const attractions = Town.props.createAttractions(world.scenery, world.sceneryText, mulberry(61), { farm: () => openFarm() });
+  const farmActors = Town.farm.create(world, data.farm, client => openClient(client), mulberry(97));   // the bulls in the barn, and the farmer
   const sage = Town.people.createSage(world, data.sage, () => openSage(), mulberry(83));
-  /** Everything that can be petted, greeted or used: creatures, villagers, attractions and the sage share one interface (see core.js). */
-  const actors = [...creatures, ...people, ...attractions, sage];
+  const lakeActors = Town.lake.create(world.lake, data.lake, mulberry(131));                    // the boats and the fisher on the dock
+  /** Everything that can be petted, greeted or used (and the boats, drawn in depth order): all share one interface (see core.js). */
+  const actors = [...creatures, ...people, ...attractions, sage, ...farmActors, ...lakeActors];
   let character = Town.characters.byId(Town.storage.get('character', Town.characters.DEFAULT_ID));
   player.setCharacter(character);
   const particles = new Town.Particles(world, mulberry(5));
@@ -74,15 +76,30 @@
   }
 
   /** Hashim Raza's dialog: he is not a stop (nothing to tick off), just a person with every link. */
-  function openSage() {
-    if (state !== 'play') return;        // a tap-walk can arrive while something else is open
+  /** What every dialog that isn't a stop does first: stop the game, quieten the music, play the opening sound. */
+  function beginDialog() {
     state = 'dialog';
     route = null;
     audio.duck(true);
     audio.open();
+  }
+
+  function openSage() {
+    if (state !== 'play') return;        // a tap-walk can arrive while something else is open
+    beginDialog();
     ui.openStop(Object.assign({ kind: 'sage' }, data.sage), { index: 0, total: 0, next: null, allVisited: false },
       { close: closeDialog, walkNext() {}, restart() {}, blip: audio.blip });
   }
+
+  /** A dialog that isn't a stop (nothing to tick off): the farm's history, or one client's story, told by its bull. */
+  function openInfo(spec) {
+    if (state !== 'play') return;
+    beginDialog();
+    ui.openStop(spec, { index: 0, total: 0, next: null, allVisited: false, heading: data.farm.title.toUpperCase() },
+      { close: closeDialog, walkNext() {}, restart() {}, blip: audio.blip });
+  }
+  const openFarm = () => openInfo(Object.assign({ kind: 'farm' }, data.farm, { sign: 'HISTORY' }));
+  const openClient = client => openInfo(Object.assign({ kind: 'client' }, client, { sign: client.name }));
 
   /** Called by the UI whenever the dialog closes, however it was closed. */
   function closeDialog() {

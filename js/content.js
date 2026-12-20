@@ -85,14 +85,6 @@ return {
         'Partnered with sales on RFPs, pitches and demos, and trained developers as a practice lead.'
       ],
       tags: ['AEM', 'React', 'Angular', 'GoLang', 'Adobe Target', 'Adobe Campaign', 'AWS'] },
-    { kind: 'work', sign: 'PRIMEMOT', title: 'Full-stack developer (freelance)', org: 'Prime Motive / RMIT Online', when: 'Jun 2020 – Jun 2021',
-      blurb: 'The orientation platform that served 20,000+ students in a single week.',
-      points: [
-        'Led the build of RMIT\u2019s Orientation Platform, a React and Next.js app with an events and schedule planner.',
-        'Integrated Prismic CMS, MongoDB and AWS services, with personalised schedules and live event updates.',
-        'Set up CI/CD, Storybook and test coverage, and wrote the handover documentation.'
-      ],
-      tags: ['React', 'Next.js', 'TypeScript', 'Prismic', 'MongoDB', 'AWS'] },
     { kind: 'work', sign: 'LEXUS', title: 'Front-end developer', org: 'IE Digital, for Lexus Australia', when: 'Jun 2021 – Oct 2021',
       blurb: 'A journey planner for Lexus\u2019s electrification launch.',
       points: [
@@ -118,23 +110,6 @@ return {
         'Introduced Storybook, and built pre-sales demos and proofs of concept for pitches.'
       ],
       tags: ['AEM', 'HTL', 'React', 'Storybook', 'Team lead', 'WCAG'] },
-    { kind: 'work', sign: 'NHP', title: 'Lead front-end engineer (contract)', org: 'NHP', when: 'Aug 2022 – Aug 2024',
-      blurb: 'The rebuild of a B2B ecommerce platform, from Sitecore SXA to a headless Next.js front end.',
-      points: [
-        'Led the migration from Sitecore SXA to Next.js with Sitecore JSS, switching users over page by page with feature flags.',
-        'Set up TypeScript, Storybook, Chromatic, ESLint and Husky from the start, and built a design system.',
-        'Built the multi-step checkout, product listings with filtering, product pages with thousands of attributes, and an API-driven search with autocomplete.',
-        'Mentored developers, and added New Relic dashboards for API and Core Web Vitals tracking.'
-      ],
-      tags: ['Next.js', 'TypeScript', 'Sitecore JSS', 'GraphQL', 'Storybook', 'Chromatic'] },
-    { kind: 'work', sign: 'ADELAIDE', title: 'React and MarTech developer (freelance)', org: 'University of Adelaide', when: 'Sep 2022 – Jun 2023',
-      blurb: 'Helped a marketing team test, measure and campaign.',
-      points: [
-        'Designed and ran A/B tests in Adobe Target to improve journeys and conversion.',
-        'Configured Adobe Launch and data layers feeding Google Analytics and Adobe Analytics.',
-        'Built custom analytics dashboards so stakeholders could follow campaign KPIs.'
-      ],
-      tags: ['React', 'Adobe Target', 'Adobe Launch', 'Adobe Analytics', 'Google Analytics'] },
     { kind: 'work', sign: 'AICD', title: 'Lead engineer and solutions architect', org: 'Australian Institute of Company Directors', when: 'Mar 2023 – Oct 2024',
       blurb: 'A hybrid AEM and Vue.js platform that modernised the member experience.',
       points: [
@@ -144,14 +119,6 @@ return {
         'Introduced Storybook, coding standards, Husky commit hooks and code reviews, and lifted accessibility to WCAG AA+.'
       ],
       tags: ['AEM', 'Vue.js', 'Stripe', 'MuleSoft', 'Adobe Target', 'Storybook'] },
-    { kind: 'work', sign: 'ANGLEAUTO', title: 'Lead engineer (contract)', org: 'Angle Auto', when: 'Oct 2024 – Mar 2025',
-      blurb: 'The customer portal for car-loan credit applications.',
-      points: [
-        'Led the front-end team on a multi-stage onboarding journey: Auth0, MuleSoft APIs, KYC checks, then document generation returned over a WebSocket channel.',
-        'Reworked parts of the design that did not survive real Auth0, pub/sub and payload behaviour.',
-        'Delivered the loan and repayments dashboard in Next.js, and advised back-end developers on API contracts.'
-      ],
-      tags: ['Next.js', 'TypeScript', 'Azure', 'Auth0', 'MuleSoft'] },
     { kind: 'work', sign: 'UNISUPER', title: 'Sitecore and Angular developer', org: 'Infosys, for UniSuper', when: 'Nov 2024 – Feb 2025',
       blurb: 'Member-portal forms and fixes for a superannuation fund.',
       points: [
@@ -160,15 +127,6 @@ return {
         'Triaged production issues with stakeholders and supported releases and handover.'
       ],
       tags: ['Sitecore', 'Angular', 'TypeScript', 'WCAG'] },
-    { kind: 'work', sign: 'ADOBE', title: 'Tech lead and senior software engineer (contract)', org: 'Adobe, for AGL', when: 'Feb 2025 – Sep 2025',
-      blurb: 'Enterprise AEM delivery for AGL, plus contributions to Adobe\u2019s own Edge Delivery practice.',
-      points: [
-        'Built a custom AEM Component Builder CLI that scaffolds component files from markdown specs, and showed it at Adobe knowledge-sharing sessions.',
-        'Delivered AEM components to AAA accessibility with strong performance.',
-        'Built reusable Edge Delivery components (Timeline, Carousel) and set documentation standards.',
-        'Reviewed CVs, interviewed contractor candidates, and mentored the team in code reviews.'
-      ],
-      tags: ['AEM', 'Edge Delivery Services', 'Java', 'TypeScript', 'WCAG AAA', 'CLI tooling'] },
     { kind: 'work', sign: 'INFOSYS', title: 'Senior principal', org: 'Infosys Consulting, for Westpac', when: 'Dec 2025 – present',
       blurb: 'Leading the rebuild of Westpac\u2019s digital experience on AEM Edge Delivery Services. The new site went live on 21 August 2026.',
       points: [
@@ -209,6 +167,146 @@ return {
     ]
   },
 
+  /* Bodacious Bulls, the cattle farm: a barn you can walk into, with one bull per contract client. Walk up to a bull
+     and it opens that client's story. Client entries carry no dates. Each client's `sign`
+     is the plate over its stall (5 characters at most). The barn's plaque and the yard signboard are `sign` and `board` in
+     `scenery.farm` below (the board is two short lines, nine characters each at most). `farmer` is required: a name and
+     some lines. */
+  farm: {
+    title: 'Bodacious Bulls',
+    org: 'Est. 2018',
+    blurb: 'A one-person digital agency, taking contract work since 2018: front-end and full-stack engineering, MarTech and platform delivery for a herd of repeat clients.',
+    points: [
+      'Taking contract digital agency work since 2018.',
+      'Every bull in the barn is one of those clients. Walk in and talk to them.'
+    ],
+    tags: ['Contract work', 'Front end', 'Full stack', 'MarTech'],
+    farmer: {
+      name: 'The Farmer',
+      lines: [
+        'Mind the horns. They are all very friendly clients.',
+        'Every bull in that barn keeps the lights on.',
+        'Established 2018, and the hay has never been better.'
+      ]
+    },
+    clients: [
+      {
+        "sign": "PRIME",
+        "name": "Prime Motive",
+        "title": "Full-stack developer (freelance)",
+        "org": "Prime Motive / RMIT Online",
+        "blurb": "The orientation platform that served 20,000+ students in a single week.",
+        "points": [
+          "Led the build of RMIT’s Orientation Platform, a React and Next.js app with an events and schedule planner.",
+          "Integrated Prismic CMS, MongoDB and AWS services, with personalised schedules and live event updates.",
+          "Set up CI/CD, Storybook and test coverage, and wrote the handover documentation."
+        ],
+        "tags": [
+          "React",
+          "Next.js",
+          "TypeScript",
+          "Prismic",
+          "MongoDB",
+          "AWS"
+        ]
+      },
+      {
+        "sign": "NHP",
+        "name": "NHP",
+        "title": "Lead front-end engineer (contract)",
+        "org": "NHP",
+        "blurb": "The rebuild of a B2B ecommerce platform, from Sitecore SXA to a headless Next.js front end.",
+        "points": [
+          "Led the migration from Sitecore SXA to Next.js with Sitecore JSS, switching users over page by page with feature flags.",
+          "Set up TypeScript, Storybook, Chromatic, ESLint and Husky from the start, and built a design system.",
+          "Built the multi-step checkout, product listings with filtering, product pages with thousands of attributes, and an API-driven search with autocomplete.",
+          "Mentored developers, and added New Relic dashboards for API and Core Web Vitals tracking."
+        ],
+        "tags": [
+          "Next.js",
+          "TypeScript",
+          "Sitecore JSS",
+          "GraphQL",
+          "Storybook",
+          "Chromatic"
+        ]
+      },
+      {
+        "sign": "ADEL",
+        "name": "Uni Adelaide",
+        "title": "React and MarTech developer (freelance)",
+        "org": "University of Adelaide",
+        "blurb": "Helped a marketing team test, measure and campaign.",
+        "points": [
+          "Designed and ran A/B tests in Adobe Target to improve journeys and conversion.",
+          "Configured Adobe Launch and data layers feeding Google Analytics and Adobe Analytics.",
+          "Built custom analytics dashboards so stakeholders could follow campaign KPIs."
+        ],
+        "tags": [
+          "React",
+          "Adobe Target",
+          "Adobe Launch",
+          "Adobe Analytics",
+          "Google Analytics"
+        ]
+      },
+      {
+        "sign": "ANGLE",
+        "name": "Angle Auto",
+        "title": "Lead engineer (contract)",
+        "org": "Angle Auto",
+        "blurb": "The customer portal for car-loan credit applications.",
+        "points": [
+          "Led the front-end team on a multi-stage onboarding journey: Auth0, MuleSoft APIs, KYC checks, then document generation returned over a WebSocket channel.",
+          "Reworked parts of the design that did not survive real Auth0, pub/sub and payload behaviour.",
+          "Delivered the loan and repayments dashboard in Next.js, and advised back-end developers on API contracts."
+        ],
+        "tags": [
+          "Next.js",
+          "TypeScript",
+          "Azure",
+          "Auth0",
+          "MuleSoft"
+        ]
+      },
+      {
+        "sign": "ADOBE",
+        "name": "Adobe",
+        "title": "Tech lead and senior software engineer (contract)",
+        "org": "Adobe, for AGL",
+        "blurb": "Enterprise AEM delivery for AGL, plus contributions to Adobe’s own Edge Delivery practice.",
+        "points": [
+          "Built a custom AEM Component Builder CLI that scaffolds component files from markdown specs, and showed it at Adobe knowledge-sharing sessions.",
+          "Delivered AEM components to AAA accessibility with strong performance.",
+          "Built reusable Edge Delivery components (Timeline, Carousel) and set documentation standards.",
+          "Reviewed CVs, interviewed contractor candidates, and mentored the team in code reviews."
+        ],
+        "tags": [
+          "AEM",
+          "Edge Delivery Services",
+          "Java",
+          "TypeScript",
+          "WCAG AAA",
+          "CLI tooling"
+        ]
+      }
+    ]
+  },
+
+  /* The lake in the south-east corner has a dock, boats, and a fisher at the end of the dock. His `lines` are what he says
+     when greeted (he also makes a fish leap). */
+  lake: {
+    fisher: {
+      name: 'The Fisher',
+      lines: [
+        'Nothing yet. The big one is out there.',
+        'Shh. You will scare the fish.',
+        'Caught a boot earlier. It was a good boot.',
+        'Best seat in town, this dock.'
+      ]
+    }
+  },
+
   /* The things to do around town. `prompt` is the button label; a random `line` is spoken when you use it.
      The cafe's `sign` is painted on its plaque (9 characters at most). */
   scenery: {
@@ -218,6 +316,7 @@ return {
     cafe: { sign: 'CAFE', prompt: 'Order a coffee', lines: ['One flat white, coming up.', 'Extra hot. Enjoy!', 'The barista nods. Fresh beans today.'] },
     market: { prompt: 'Browse the flea market', lines: ['Old records, odd lamps and a very loud parrot.', 'Apples, three for a coin.', 'Nothing here is for sale. Look as long as you like.', 'A teapot with a map painted on it. Curious.'] },
     bonfire: { prompt: 'Warm your hands at the bonfire', lines: ['The bonfire roars. Everyone leans in.', 'Someone is telling a story. You missed the start.', 'Sparks climb into the dusk.'] },
+    farm: { prompt: 'Read the Bodacious Bulls sign', sign: 'BODACIOUS', board: ['BULLS', 'EST. 2018'] },
     scarecrow: { prompt: 'Greet the scarecrow', lines: ['...', 'The scarecrow says nothing. The crows approve.', 'A crow lands on its hat and nods.'] }
   },
 

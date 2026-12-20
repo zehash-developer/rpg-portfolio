@@ -1,5 +1,5 @@
 /* Paints every building onto the static world canvas: houses and shops, the town gate, and the Oracle.
-   It only draws. A stop arrives here as a merge of three owners' fields (see the Stop typedef in layout.js):
+   It only draws. A stop arrives here as a merge of three owners' fields (the field list is in the comment above the stops in layout.js):
    the content entry, design.js (look: wall, roof, style, texture, trim, floors) and layout.js
    (position and windows, chimney). Roof shapes and row positions come from roofs.js. */
 Town.buildings = (() => {
@@ -79,13 +79,16 @@ Town.buildings = (() => {
   }
 
   /* ---------- the parts of a front wall ---------- */
-  function drawPlaque(g, s, top) {
-    const label = s.sign.slice(0, PLAQUE_MAX_CHARS);   // layout warns when a sign is too long
-    const pw = label.length * PLAQUE_CHAR_WIDTH + 8, py = top + 5;
-    px(g, s.x - pw / 2 - 2, py - 2, pw + 4, 15, '#12082a'); px(g, s.x - pw / 2, py, pw, 11, '#2a1d3a');
-    g.font = PLAQUE_FONT; g.textBaseline = 'top'; g.fillStyle = '#ffb83d';
-    g.fillText(label, Math.round(s.x - pw / 2 + 4), py + 2);
+  /** A dark plaque with `label` in `colour`, centred on x, its text row starting at y `py`. Used for buildings and the barn. */
+  function drawLabel(g, cx, py, label, colour) {
+    const pw = label.length * PLAQUE_CHAR_WIDTH + 8;
+    px(g, cx - pw / 2 - 2, py - 2, pw + 4, 15, '#12082a'); px(g, cx - pw / 2, py, pw, 11, '#2a1d3a');
+    g.font = PLAQUE_FONT; g.textBaseline = 'top'; g.fillStyle = colour;
+    g.fillText(label, Math.round(cx - pw / 2 + 4), py + 2);
   }
+
+  /** The sign on a building's wall. (layout warns when a sign is too long.) */
+  const drawPlaque = (g, s, top) => drawLabel(g, s.x, top + 5, s.sign.slice(0, PLAQUE_MAX_CHARS), '#ffb83d');
 
   function drawWindow(g, s, spot) {
     const { x: wx, y: wy } = spot;
@@ -184,5 +187,5 @@ Town.buildings = (() => {
     else drawHouse(g, stop);
   }
 
-  return { draw };
+  return { draw, drawLabel };
 })();
