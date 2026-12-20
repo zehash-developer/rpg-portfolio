@@ -181,6 +181,17 @@ return {
       'Every bull in the barn is one of those clients. Walk in and talk to them.'
     ],
     tags: ['Contract work', 'Front end', 'Full stack', 'MarTech'],
+    /* The ranch gate stays shut until the visitor has seen `unlockAfter` stops (a Pokemon-style gate). `locked` may use {need}
+       (stops still to visit). `plaque` is the short name over the gate (5 characters at most). */
+    unlockAfter: 6,
+    gate: {
+      plaque: 'BULLS',
+      prompt: 'Knock on the ranch gate',
+      locked: 'The ranch is closed to strangers. Visit {need} more stops and come back.',
+      opened: 'The ranch gate is open. Find Bodacious Bulls on the map, or follow the signpost.',
+      mapNote: 'needs {need} more stops',
+      welcome: 'Come in, come in. Mind the horns.'
+    },
     farmer: {
       name: 'The Farmer',
       lines: [
@@ -316,6 +327,7 @@ return {
     cafe: { sign: 'CAFE', prompt: 'Order a coffee', lines: ['One flat white, coming up.', 'Extra hot. Enjoy!', 'The barista nods. Fresh beans today.'] },
     market: { prompt: 'Browse the flea market', lines: ['Old records, odd lamps and a very loud parrot.', 'Apples, three for a coin.', 'Nothing here is for sale. Look as long as you like.', 'A teapot with a map painted on it. Curious.'] },
     bonfire: { prompt: 'Warm your hands at the bonfire', lines: ['The bonfire roars. Everyone leans in.', 'Someone is telling a story. You missed the start.', 'Sparks climb into the dusk.'] },
+    waypost: { labels: { ranch: 'RANCH', lake: 'LAKE', oracle: 'ORACLE' } },
     farm: { prompt: 'Read the Bodacious Bulls sign', sign: 'BODACIOUS', board: ['BULLS', 'EST. 2018'] },
     scarecrow: { prompt: 'Greet the scarecrow', lines: ['...', 'The scarecrow says nothing. The crows approve.', 'A crow lands on its hat and nods.'] }
   },

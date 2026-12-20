@@ -54,7 +54,7 @@ Town.ui = (() => {
   }
 
   /** Build the progress pips and the fast-travel list once. */
-  function init(stops, handlers) {
+  function init(stops, handlers, extras = []) {
     $('pips').innerHTML = stops.map(s => `<div class="pip" id="pip-${s.id}" title="${escapeHtml(mapLabel(s))}"></div>`).join('');
     const map = $('map');
     map.innerHTML = '<div class="cap">FAST TRAVEL</div>';
@@ -63,6 +63,13 @@ Town.ui = (() => {
       b.id = 'map-' + s.id;
       b.innerHTML = `<span class="tick">◇</span><span>${escapeHtml(mapLabel(s))}</span>`;
       b.addEventListener('click', () => { closeMap(); handlers.travel(s); });
+      map.appendChild(b);
+    });
+    extras.forEach(extra => {      // places on the map that aren't stops: no progress pip, and a note while they are out of reach
+      const b = document.createElement('button');
+      b.id = 'map-place-' + extra.id;
+      b.innerHTML = `<span class="tick">◇</span><span>${escapeHtml(extra.label)}</span><span class="note"></span>`;
+      b.addEventListener('click', () => { closeMap(); handlers.travelTo(extra); });
       map.appendChild(b);
     });
     $('btn-map').addEventListener('click', () => { handlers.click(); toggleMap(); });
@@ -80,6 +87,13 @@ Town.ui = (() => {
       $('map-' + s.id).querySelector('.tick').textContent = visited.has(s.id) ? '◆' : '◇';
     });
     $('count').textContent = `STOPS ${visited.size}/${stops.length}`;
+  }
+
+  /** Say, beside a map destination that isn't a stop, why it can't be entered yet (an empty note clears it). */
+  function setDestinationNote(id, note) {
+    const b = $('map-place-' + id);
+    if (!b) { console.warn(`The map has no destination "${id}".`); return; }
+    b.querySelector('.note').textContent = note ? ` · ${note}` : '';
   }
 
   function toggleMap() {
@@ -347,7 +361,7 @@ Town.ui = (() => {
   }
 
   return {
-    setIdentity, init, updateProgress, closeMap, isMapOpen, setSoundLabel, hideTitle, fadeHint, focusStart,
+    setIdentity, init, updateProgress, setDestinationNote, closeMap, isMapOpen, setSoundLabel, hideTitle, fadeHint, focusStart,
     showPrompt, toast, announce, openSelect, closeSelect, cancelSelect, isSelectOpen, openStop, closePanel, isPanelOpen, openPlain, closePlain
   };
 })();

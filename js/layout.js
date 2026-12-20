@@ -10,7 +10,7 @@
    Steps that change what they are given: shapeStops (fills in the stops) and placeLamps (adds its lamps' lights to `lights`).
    The final order of `lights` is stop lights, scenery lights, then lamp lights.
 
-   The world it returns: W, H, rows (the row count), road, stops, oracle (the last stop), spawn, lake, cliffs, trees,
+   The world it returns: W, H, rows (the row count), road, stops, ranchGate (the ranch's gate, { open, stopsNeeded, x, y, w, rect, standAt }, or null; not the town gate stop), oracle (the last stop), spawn, lake, cliffs, trees,
    lamps, lights, chimneys, scenery, sceneryText, and the functions blocked, nearestRoadIndex, stopAt, stopNear, clampToWorld. */
 Town.buildWorld = (() => {
   const { clamp, mulberry } = Town.gfx;
@@ -29,6 +29,7 @@ Town.buildWorld = (() => {
   const GATE_X = 62, GATE_SPACE = 28;       // the gate stands left of the first building on row 0
   const MIN_WORLD_WIDTH = 460;              // keeps the world wide enough for the oracle, the countryside and the lake even in a tiny town
   const MAX_SIGN = 9;
+  const SIGNPOST_ROAD_INDEX = 8;            // the start signpost goes at the first clear spot beside the road from this point on, just past the spawn
 
   /* ---- the vertical layout, top to bottom: mountains, rows of houses, the oracle's forecourt, countryside ---- */
   const ROAD_PAD = 45;
@@ -331,7 +332,7 @@ Town.buildWorld = (() => {
 
   /* ---------- collision and the two questions about doors ---------- */
   function makeCollision(env, trees, stops) {
-    const { W, H, solids, lake, cliffs, scenery } = env;
+    const { W, H, solids, lake, cliffs, scenery, ranchGate } = env;
     /* `trees` must be sorted by y (scatterTrees does that): the loop stops at the first tree below the point. */
     const treeBlocks = (x, y) => {
       for (const t of trees) {
@@ -348,6 +349,7 @@ Town.buildWorld = (() => {
         if (x > r.x0 - 3 && x < r.x1 + 3 && y > r.y0 + 8 && y < r.y1 + 2) return true;
       }
       if (scenery.obstacles.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1)) return true;
+      if (ranchGate && !ranchGate.open && x > ranchGate.rect.x0 && x < ranchGate.rect.x1 && y > ranchGate.rect.y0 && y < ranchGate.rect.y1) return true;   // a shut ranch gate
       return treeBlocks(x, y);
     };
     /** The building whose clickable footprint contains this world point. */
@@ -383,16 +385,18 @@ Town.buildWorld = (() => {
 
     const lake = Town.lake.plan(W, H);        // fills the south-east corner
     const farmSigns = ((data.farm && data.farm.clients) || []).map(client => client.sign);
-    const scenery = Town.scenery.plan({ W, H, road, roadRadius: ROAD_RADIUS, solids, lake, yards, gaps: gapSpots, farmSigns, topLimit: CLIFF_BAND + SCENERY_BELOW_CLIFF });
+    const scenery = Town.scenery.plan({ W, H, road, roadRadius: ROAD_RADIUS, solids, lake, yards, gaps: gapSpots, farmSigns, topLimit: CLIFF_BAND + SCENERY_BELOW_CLIFF, signpostFrom: SIGNPOST_ROAD_INDEX, oracle: { x: W / 2, y: finalY } });
+    /* The ranch gate: `open` and `stopsNeeded` are written only by refreshGate in main.js; collision (below) and farm.js's RanchGate only read them. */
+    const ranchGate = scenery.gate && Object.assign({ open: false, stopsNeeded: 0 }, scenery.gate);
     lights.push(...scenery.lights);
 
-    const env = { W, H, road, roadDistance, solids, lake, cliffs, scenery, near: nearScenery(scenery) };
+    const env = { W, H, road, roadDistance, solids, lake, cliffs, scenery, ranchGate, near: nearScenery(scenery) };
     const trees = scatterTrees(env, mulberry(TREE_SEED));
     const lamps = placeLamps(env, trees, lights);
     const { blocked, stopAt, stopNear } = makeCollision(env, trees, stops);
 
     return {
-      W, H, rows: rowCount, road, stops, lake, cliffs, trees, lamps, lights, chimneys, scenery,
+      W, H, rows: rowCount, road, stops, ranchGate, lake, cliffs, trees, lamps, lights, chimneys, scenery,
       sceneryText: data.scenery || {},     // what the attractions say, kept with the world so painters and actors read the same copy
       oracle: stops[stops.length - 1], spawn: road[4],
       blocked, nearestRoadIndex, stopAt, stopNear,

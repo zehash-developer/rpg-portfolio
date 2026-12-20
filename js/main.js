@@ -7,6 +7,7 @@
 
   const data = Town.data;
   const STEP_SOUND_INTERVAL = 0.3;     // seconds between footstep sounds
+  const GATE_INSIDE_PAD = 6;           // a player this close to the gap counts as standing in it, so the gate won't shut on them
   const STUCK_TIMEOUT = 0.4;           // seconds without progress before an auto-walk gives up
   const FANFARE_DELAY_MS = 700;
   const DRAG_THRESHOLD = 12;           // screen px before a press counts as steering
@@ -23,7 +24,7 @@
   const creatures = Town.creatures.spawn(world, mulberry(23));
   const people = Town.people.spawn(world, mulberry(41), data.townsfolk);
   const attractions = Town.props.createAttractions(world.scenery, world.sceneryText, mulberry(61), { farm: () => openFarm() });
-  const farmActors = Town.farm.create(world, data.farm, client => openClient(client), mulberry(97));   // the bulls in the barn, and the farmer
+  const farmActors = Town.farm.create(world, data.farm, client => openClient(client), mulberry(97));   // the bulls in the barn, the farmer and the ranch gate
   const sage = Town.people.createSage(world, data.sage, () => openSage(), mulberry(83));
   const lakeActors = Town.lake.create(world.lake, data.lake, mulberry(131));                    // the boats and the fisher on the dock
   /** Everything that can be petted, greeted or used (and the boats, drawn in depth order): all share one interface (see core.js). */
@@ -47,7 +48,22 @@
 
   /* ---------- progress ---------- */
   const saveVisited = () => Town.storage.set('visited', [...visited]);
-  const refreshProgress = () => ui.updateProgress(stops, visited);
+  const refreshProgress = () => { ui.updateProgress(stops, visited); refreshGate(true); };
+  /**
+   * The only writer of the ranch gate's state (`open`, `stopsNeeded`): open once enough stops are seen. `announce` says so aloud when it
+   * has just opened (not when progress is restored at load). A gate with bad content is left open for good (see farm.js checkRanchGate).
+   * It does not shut while the player stands in the gap: restarting the journey moves the player to the spawn first, and the guard covers any other caller.
+   */
+  function refreshGate(announce) {
+    const gate = world.ranchGate;
+    if (!gate || gate.disabled) return;
+    gate.stopsNeeded = Math.max(0, data.farm.unlockAfter - visited.size);
+    const inside = player.x > gate.rect.x0 - GATE_INSIDE_PAD && player.x < gate.rect.x1 + GATE_INSIDE_PAD && player.y > gate.rect.y0 - GATE_INSIDE_PAD && player.y < gate.rect.y1 + GATE_INSIDE_PAD;
+    const open = gate.stopsNeeded === 0 || (gate.open && inside);
+    if (open && !gate.open && announce) ui.announce(data.farm.gate.opened);
+    gate.open = open;
+    ui.setDestinationNote('ranch', open ? '' : data.farm.gate.mapNote.replace('{need}', gate.stopsNeeded));
+  }
   /** Restore progress, ignoring ids that no longer exist after the content was edited. */
   function restoreVisited(ids) {
     const valid = new Set(stops.map(s => s.id));
@@ -338,12 +354,15 @@
   /* ---------- boot ---------- */
   async function boot() {
     ui.setIdentity(data);
+    /* Places on the fast-travel map that aren't stops. The ranch is reached at its gate, which opens once enough stops are seen. */
+    const destinations = world.ranchGate ? [{ id: 'ranch', label: data.farm.title, anchor: world.ranchGate.standAt }] : [];
     ui.setSoundLabel(audio.isMuted());
     ui.init(stops, {
       start: () => chooseCharacter(startGame), plain: openPlain, sound: toggleSound, prompt: interact, click: audio.click,
       character: () => { if (state === 'play') chooseCharacter(() => { state = 'play'; }); },
-      travel: stop => { if (state === 'play') walkTo(stop, true); }
-    });
+      travel: stop => { if (state === 'play') walkTo(stop, true); },
+      travelTo: place => { if (state === 'play') walkTo({ anchor: place.anchor }, false); }
+    }, destinations);
     ui.focusStart();
 
     // The building plaques use a pixel font, so wait for it before painting them.
@@ -359,7 +378,8 @@
     });
 
     restoreVisited(Town.storage.get('visited', []));
-    refreshProgress();
+    ui.updateProgress(stops, visited);
+    refreshGate(false);        // a returning visitor's gate is already open, with no announcement
     renderer.followCamera(player.x, player.y, 0, true);
 
     addEventListener('keydown', onKeyDown);

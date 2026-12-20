@@ -54,7 +54,7 @@ GitHub Pages, from the `main` branch, root folder. `.nojekyll` is included. For 
 | `js/props.js` | Paints the scenery, and runs the attractions you can use |
 | `js/people.js` | The villagers, the figure sprite builder, and Hashim the sage |
 | `js/characters.js` | The fifteen playable travellers and how each is drawn |
-| `js/farm.js` | Bodacious Bulls: the bulls in the barn (one per client) and the farmer |
+| `js/farm.js` | Bodacious Bulls: the bulls in the barn (one per client), the farmer and the ranch gate that opens after 6 stops |
 | `js/lake.js` | The lake in the south-east corner: stepped shore, dock, boats, shimmer and the fisher's spot |
 | `js/cliffs.js` | The mountains along the north edge: peaks, rock face, boulders and a cave |
 | `js/art.js` | Paints the ground, road and pond, then calls the painters above, once, into an offscreen canvas |

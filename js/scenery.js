@@ -2,6 +2,8 @@
    the farm fields, benches along the road, and the little things standing between buildings.
    This file only decides placement and returns plain data; props.js paints and animates it.
 
+   Also here: the rail fence round the ranch with its gate gap, and the signpost near the start.
+
    Two kinds of ground are used:
    - Yards: the empty stretch of a row of buildings, beside the last house. These suit things with a front
      door on the road: the cafe, the flea market, the fountain plaza.
@@ -51,8 +53,13 @@ Town.scenery = (() => {
     bullRise: 14,                         // a bull's feet stand this far in from the barn's front edge
     partitionH: 24,                       // the low walls between stalls
     plateRise: 46,                        // a stall's name plate sits this far above the barn's front edge
-    troughW: 28, signW: 78, signH: 32
+    troughW: 28, signW: 78, signH: 32,
+    fence: 4,                             // the rail fence round the ranch is this thick
+    gateW: 40,                            // the gap in its south side that the gate closes
+    signRoom: 26                          // land kept south of the fence for the signboard, so it can be read before the gate opens
   };
+  const GATE_STAND_OFFSET = 14;           // where a visitor stands to knock: this far south of the fence line
+  const SIGN_FOOT = 12;                   // only the signboard's posts block walkers; the board above them is overhead
   const MAX_CLIENT_SIGN = 5;              // a plate is 8px per letter and a stall is 42px wide
   const GROVE_OFFSETS = [-62, -43, -22, 22, 43, 62];   // tree x offsets from the market's centre: a gap in the middle for the entrance
   const GROVE_VARIANTS = [0, 2, 1];                    // green, autumn orange, teal (see art.js treeSprites)
@@ -86,7 +93,7 @@ Town.scenery = (() => {
   /* ---------- the scene being built ---------- */
   /** What the builders add to: the result arrays, plus two helpers every builder uses. */
   function createScene(farmSigns) {
-    const out = { footprints: [], obstacles: [], fields: [], paving: [], items: [], attractions: [], lights: [], fires: [], trees: [], farm: null };
+    const out = { footprints: [], obstacles: [], fields: [], paving: [], items: [], attractions: [], lights: [], fires: [], trees: [], farm: null, gate: null };
     return {
       out, farmSigns,
       /** Reserve ground: trees and lamps keep out of `rect`; an optional `obstacle` also stops walkers. */
@@ -164,9 +171,11 @@ Town.scenery = (() => {
   }
 
   /* ---------- meadow builders: each gets the open rect it was given ---------- */
-  /** The open barn, its bulls, silo, trough, signboard and the farmer's spot. Sizes come from FARM; the barn grows with the clients. */
-  function farmstead(scene, rect) {
+  /** The open barn, its bulls, silo, trough, signboard and the farmer's spot. Sizes come from FARM; the barn grows with the clients.
+      `found` is the open ground it was given: the ranch fills it except for FARM.signRoom along the bottom, where the signboard stands outside the fence. */
+  function farmstead(scene, found) {
     const { out, item, claim, farmSigns: signs } = scene;
+    const rect = { x0: Math.round(found.x0), x1: Math.round(found.x1), y0: Math.round(found.y0), y1: Math.round(found.y1 - FARM.signRoom) };   // the ranch itself, on whole pixels
     const { stall, wall, floorDepth, wallH, roofH, yardDepth, siloW, siloH } = FARM;
     const barnW = signs.length * stall + 2 * wall, half = barnW / 2;
     const b = rect.y1 - yardDepth, bx = rect.x0 + 4 + half;         // b: the barn's front edge, where its floor meets the yard
@@ -192,13 +201,33 @@ Town.scenery = (() => {
     item('trough', troughX, b + 22);
     out.obstacles.push({ x0: troughX - FARM.troughW / 2, x1: troughX + FARM.troughW / 2, y0: b + 14, y1: b + 22 });
 
-    const signX = bx - 60, signY = rect.y1 - 4;                       // the signboard stands in the yard, left of the doorway
+    const signX = Math.round(bx - 60), signY = rect.y1 + FARM.signRoom - 4;   // the signboard stands outside the fence, left of the gate
     item('farmsign', signX, signY);
-    out.obstacles.push({ x0: signX - FARM.signW / 2, x1: signX + FARM.signW / 2, y0: signY - FARM.signH, y1: signY });
+    out.obstacles.push({ x0: signX - FARM.signW / 2, x1: signX + FARM.signW / 2, y0: signY - SIGN_FOOT, y1: signY });
     out.attractions.push({ type: 'farm', x: signX, y: signY + 10, cx: signX, cy: signY - 4 });
 
     out.farm = { bulls, farmer: { x: bx + 24, y: b + 20, roam: { x: 76, y: 8 } } };
-    claim(rect);
+    claim(found);
+    fenceRanch(scene, rect, Math.round(bx));
+  }
+
+  /** A rail fence round the whole ranch with one gap in the south side, at the barn's doorway, which `out.gate` describes (the gate closes it).
+      The ranch must be wider than the gap plus its posts; even one client's 54px barn plus margin fits. */
+  function fenceRanch(scene, rect, gateX) {
+    const { out, item } = scene, t = FARM.fence, half = FARM.gateW / 2;
+    const pieces = [
+      { x0: rect.x0, x1: rect.x1, y0: rect.y0, y1: rect.y0 + t },                 // north
+      { x0: rect.x0, x1: rect.x0 + t, y0: rect.y0, y1: rect.y1 },                 // west
+      { x0: rect.x1 - t, x1: rect.x1, y0: rect.y0, y1: rect.y1 },                 // east
+      { x0: rect.x0, x1: gateX - half, y0: rect.y1 - t, y1: rect.y1 },            // south, left of the gate
+      { x0: gateX + half, x1: rect.x1, y0: rect.y1 - t, y1: rect.y1 }             // south, right of the gate
+    ];
+    pieces.forEach(r => {
+      item('fence', (r.x0 + r.x1) / 2, r.y1, { w: r.x1 - r.x0, h: r.y1 - r.y0 });
+      out.obstacles.push(r);
+    });
+    const reach = 2;     // the shut gate blocks a little past the fence line on both sides, so nobody squeezes through the corners
+    out.gate = { x: gateX, y: rect.y1, w: FARM.gateW, rect: { x0: gateX - half, x1: gateX + half, y0: rect.y1 - t - reach, y1: rect.y1 + reach }, standAt: { x: gateX, y: rect.y1 + GATE_STAND_OFFSET } };
   }
 
   function field(scene, rect, feature) {
@@ -285,7 +314,7 @@ Town.scenery = (() => {
     });
     if (scene.farmSigns.length) {
       const barnWidth = scene.farmSigns.length * FARM.stall + 2 * FARM.wall;
-      queue.push({ name: 'farm', w: barnWidth + FARM.margin, h: FARM.roofH + FARM.wallH + FARM.floorDepth + FARM.yardDepth + 6, build: rect => farmstead(scene, rect) });
+      queue.push({ name: 'farm', w: barnWidth + FARM.margin, h: FARM.roofH + FARM.wallH + FARM.floorDepth + FARM.yardDepth + 6 + FARM.signRoom, build: rect => farmstead(scene, rect) });
     }
     unhoused.forEach(feature => queue.push({   // a yard feature with no yard: stand its yard on open ground instead
       name: feature.type, w: feature.w, h: feature.h,
@@ -320,6 +349,44 @@ Town.scenery = (() => {
     }
   }
 
+  /* ---------- the signpost near the start ---------- */
+  /* The signpost stands beside the road near the start, at the first clear spot from `signpostFrom`. */
+  const WAYPOST = {
+    setback: 30,          // from the road's centre line to the post's foot (road radius 13 plus room for its arms)
+    sides: [1, -1],       // south of the road first, then north
+    sideways: 24,         // a target this close to straight ahead (in x) gets a straight arm, not an east or west one
+    w: 56, h: 14,         // the footprint it needs, arms included
+    search: 90, step: 3   // how far along the road to look, and in what steps (road points)
+  };
+  const WAYPOST_TARGETS = ['ranch', 'lake', 'oracle'];   // the arms, top to bottom; labels are data.scenery.waypost.labels (6 letters at most); props.js sizes the post to fit
+  /** Which way an arm points to reach `to` from `from`: east, west, or straight south/north when it is nearly in line. */
+  function armDirection(from, to) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    if (Math.abs(dx) < WAYPOST.sideways) return dy > 0 ? 's' : 'n';
+    return dx > 0 ? 'e' : 'w';
+  }
+
+  /** A signpost pointing to the ranch, the lake and the oracle. Needs the farm placed first (it points at the ranch gate). It is only decoration, so with no room it is left out with a warning. */
+  function placeWaypost(scene, ctx, isFree) {
+    const targets = { oracle: ctx.oracle };
+    if (scene.out.gate) targets.ranch = scene.out.gate;
+    const lakeBounds = ctx.lake.bounds;
+    if (lakeBounds) targets.lake = { x: (lakeBounds.x0 + lakeBounds.x1) / 2, y: (lakeBounds.y0 + lakeBounds.y1) / 2 };
+    const { road } = ctx, last = Math.min(road.length - 1, ctx.signpostFrom + WAYPOST.search);
+    for (let i = ctx.signpostFrom; i < last; i += WAYPOST.step) {
+      for (const side of WAYPOST.sides) {
+        const x = Math.round(road[i].x), y = Math.round(road[i].y + side * WAYPOST.setback);
+        const rect = standingRect(x, y, WAYPOST.w, WAYPOST.h);
+        if (!isFree(rect, 0)) continue;
+        const arms = WAYPOST_TARGETS.filter(to => targets[to]).map(to => ({ to, dir: armDirection({ x, y }, targets[to]) }));
+        scene.item('waypost', x, y, { arms });
+        scene.claim(rect, { x0: x - 3, x1: x + 3, y0: y - 4, y1: y });   // only the post's foot blocks walkers
+        return;
+      }
+    }
+    console.warn('No clear spot beside the road near the start for the signpost; it was left out.');
+  }
+
   /** A small prop in every gap between buildings: ordinary clutter in a narrow gap, something bigger in a pocket. */
   function placeGapProps(scene, gaps) {
     gaps.forEach((gap, i) => {
@@ -332,7 +399,9 @@ Town.scenery = (() => {
   /**
    * ctx: { W, H, road, roadRadius, solids (building rects), lake (from lake.js: lake.hitsRect(rect, pad)), yards [{x0,x1,b}], gaps [{x (centre), w, b, pocket}], topLimit (no feature goes higher), farmSigns }
    * ctx.farmSigns: the short plate for each client (data.farm.clients[].sign); one stall and one bull each.
-   * Returns { footprints, obstacles, fields, paving, items, attractions, lights, fires, trees, farm }.
+   * ctx.signpostFrom: the road index to start looking for a spot for the signpost; ctx.oracle: where the road ends. ctx.lake.bounds locates the lake.
+   * Returns { footprints, obstacles, fields, paving, items, attractions, lights, fires, trees, farm, gate }.
+   *   gate        null, or { x, y, w, rect } where the ranch fence has its gap; rect is what a shut gate blocks (see farm.js)
    *   farm        null, or { bulls: [{ index, sign, x, y }], farmer: { x, y, roam: { x, y } } } for farm.js to bring to life
    *   trees       trees the scenery wants planted ({ x, y, variant }); layout adds them to the random ones
    *   footprints  rects that trees and lamps must stay out of
@@ -340,13 +409,14 @@ Town.scenery = (() => {
    *   paving      ellipses painted on the ground under everything (plaza, sandpit, camp dirt)
    *   items       static things painted into the world, y-sorted: { type, x, y, ...extras }
    *   attractions things you can use: { type, x, y (where you stand), cx, cy (what is drawn), ... }
-   * The order matters: yards claim ground first, the meadows avoid those claims (and share one random stream), benches avoid everything, and gap props check nothing so they come last.
+   * The order matters: yards claim ground first, the meadows avoid those claims (and share one random stream), the signpost comes after the farm (it points at the ranch gate), benches avoid everything, and gap props check nothing so they come last.
    */
   function plan(ctx) {
     const scene = createScene(ctx.farmSigns);
     const unhoused = placeYardFeatures(scene, ctx.yards);
     const { isFree, findSpot } = groundFinder(ctx, scene, mulberry(SEED));
     placeMeadowFeatures(meadowQueue(scene, unhoused), findSpot);
+    placeWaypost(scene, ctx, isFree);
     placeBenches(scene, ctx, isFree);
     placeGapProps(scene, ctx.gaps);
     return scene.out;

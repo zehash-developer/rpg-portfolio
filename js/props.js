@@ -1,6 +1,6 @@
 /* Paints and animates the scenery that scenery.js placed.
    - paintGround() and paintItems() draw everything that never moves into the world canvas: paving and farm
-     fields first (under the buildings), then the benches, stalls, haystacks and other items (sorted by y so
+     fields first (under the buildings), then the benches, stalls, haystacks, ranch fences, the signpost and other items (sorted by y so
      they overlap correctly) over them.
    - createAttractions(scenery, text) makes the things you can use. They are actors (see core.js): the fountain,
      campfire and swing animate and draw themselves; the cafe, market and scarecrow are interaction points on
@@ -19,6 +19,8 @@ Town.props = (() => {
   const WARES = [['#d94f4f', '#e0a02f', '#7ccf6a', '#e0803a'], ['#3f78c8', '#d94f4f', '#f4e8c8', '#3fa06a'], ['#c0603a', '#d9784a', '#8a5a30', '#e8c08a'], ['#d94f8c', '#e0a02f', '#3f78c8', '#f4f0ff']];
   const RUGS = [['#a82e2e', '#e0a02f'], ['#2f5a7a', '#f4e8c8']];
   const UMBRELLAS = [['#e0a02f', '#f4e8c8'], ['#d94f8c', '#f4e8c8']];
+  const FENCE_POST_SPACING = 14;
+  const WAYPOST_ARM_HEIGHT = 12, WAYPOST_ARM_GAP = 2, WAYPOST_TOP_MARGIN = 4;   // the post is as tall as its arms need
 
   /* ---------- ground: paving and fields ---------- */
   const PAVING = {
@@ -114,6 +116,39 @@ Town.props = (() => {
       px(g, x - 10, y - 21, 11, 5, WOOD_LIGHT); px(g, x - 10, y - 21, 11, 1, WOOD);
       px(g, x, y - 14, 11, 5, WOOD_LIGHT); px(g, x, y - 14, 11, 1, WOOD);
       px(g, x - 8, y - 19, 6, 1, WOOD_DARK); px(g, x + 2, y - 12, 6, 1, WOOD_DARK);
+    },
+    /** A stretch of rail fence: `w` wide and `h` tall as seen from above, standing on y. Wide ones run east-west, tall ones north-south. */
+    fence(g, it) {
+      const { x, y, w, h } = it, left = Math.round(x - w / 2), top = y - h;
+      if (w >= h) {
+        px(g, left, y - 9, w, 2, WOOD_LIGHT); px(g, left, y - 5, w, 2, WOOD);
+        for (let post = left; post < left + w; post += FENCE_POST_SPACING) px(g, post, y - 11, 3, 11, WOOD_DARK);
+        px(g, left + w - 3, y - 11, 3, 11, WOOD_DARK);
+      } else {
+        px(g, left + 1, top - 4, 2, h + 4, WOOD);
+        for (let post = y; post > top; post -= FENCE_POST_SPACING) px(g, left, post - 11, 4, 11, WOOD_DARK);
+        px(g, left, top - 11, 4, 11, WOOD_DARK);
+      }
+    },
+    /** A signpost with an arm for each place it points to: its label on a board, and an arrowhead (or a triangle for straight ahead). */
+    waypost(g, it, text) {
+      const { x, y, arms } = it, labels = (text.waypost && text.waypost.labels) || {};
+      const height = arms.length * (WAYPOST_ARM_HEIGHT + WAYPOST_ARM_GAP) + WAYPOST_TOP_MARGIN;
+      px(g, x - 1, y - height, 3, height, WOOD_DARK);
+      g.font = '8px "Press Start 2P", monospace'; g.textBaseline = 'top';
+      arms.forEach((arm, i) => {
+        const label = labels[arm.to] || '', w = label.length * 8 + 8, top = y - height + 2 + i * (WAYPOST_ARM_HEIGHT + WAYPOST_ARM_GAP);
+        if (!label) console.warn(`data.scenery.waypost.labels.${arm.to} is missing; that signpost arm is blank.`);
+        const left = arm.dir === 'w' ? x - w : arm.dir === 'e' ? x : x - Math.round(w / 2);
+        px(g, left - 1, top - 1, w + 2, WAYPOST_ARM_HEIGHT + 2, WOOD_DARK); px(g, left, top, w, WAYPOST_ARM_HEIGHT, WOOD_LIGHT);
+        g.fillStyle = '#2a1d3a'; g.fillText(label, left + 4, top + 2);
+        const tipX = arm.dir === 'w' ? left - 1 : left + w + 1, tipDir = arm.dir === 'w' ? -1 : 1;
+        for (let k = 0; k < 4; k++) px(g, tipX + tipDir * k, top + k, 1, WAYPOST_ARM_HEIGHT - 2 * k, WOOD_LIGHT);
+        if (arm.dir === 'n' || arm.dir === 's') {      // straight on: a little triangle after the label
+          const cy = top + WAYPOST_ARM_HEIGHT / 2, down = arm.dir === 's';
+          for (let k = 0; k < 4; k++) px(g, left + w - 12 + (down ? k : 3 - k), cy - 2 + k, 7 - 2 * (down ? k : 3 - k), 1, '#2a1d3a');
+        }
+      });
     },
     haystack(g, it) {
       const { x, y } = it;
