@@ -5,6 +5,7 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 ## Run and check
 
 - Serve: `python3 -m http.server 8765` (or `python` on Windows), open http://localhost:8765. There is no test suite or linter.
+- Safety net for refactors: `node tools/fingerprint.js > before.json`, change code, then `node tools/fingerprint.js | diff before.json -`.
 - Syntax check every file: `for f in js/*.js; do node --check "$f"; done`.
 - Browser check: open the page, press BEGIN THE JOURNEY, then use MAP to travel to a stop and confirm the dialog opens. The browser console must stay clean.
 - Layout stress test (run in the browser console after load). It should print sensible sizes and never throw:
@@ -29,13 +30,13 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 - **Actors** are everything you can interact with: creatures (`creatures.js`), villagers and the sage (`people.js`) and attractions (`props.js`). They share one interface, documented in `core.js`, so `main.js` and `renderer.js` treat them alike.
 - Geometry that two files must agree on lives in one place: `roofs.js` (roof rows), `design.js` (floor heights, window rise, tallest building, which `layout.js` uses for row spacing). Don't copy such a number into a second file.
 - `art.js` is read-only with respect to the world. Anything the renderer needs (lights, chimneys, the oracle's orb and braziers, the campfire's light and spark spot) is computed in `layout.js` or `scenery.js`.
-- Script order matters for files that read each other at load time: `gfx.js` before `roofs`, `design`, `buildings` and `props`; `people.js` and `creatures.js` before `characters.js` (which builds sprites as it loads); `scenery.js` before `props.js` runs (the barn painter reads its `FARM` sizes); `content.js` before `main.js`. `layout`, `art`, `scenery`, `props`, `lake` and `cliffs` only call each other at run time (when `buildWorld` runs from `main.js`), so their order does not matter.
+- Script order matters for files that read each other at load time: `gfx.js` before `roofs`, `design`, `buildings` and `props`; `people.js` and `creatures.js` before `characters.js` (which builds sprites as it loads); `scenery.js` before `props.js` runs (the barn painter reads its `FARM` sizes); `content.js` before `main.js`. `layout.js` and `scenery.js` read `Town.gfx` (and `layout.js` reads `Town.design`) as they load, so they come after `gfx.js` and `design.js`. Beyond that, `layout`, `art`, `scenery`, `props`, `lake` and `cliffs` only call each other at run time (when `buildWorld` runs from `main.js`), so their order does not matter.
 - The lake, the farm and the mountains are built by name: `layout.js` calls `Town.lake.plan` and `Town.cliffs.plan`, and `main.js` assembles the actor list from `creatures`, `people`, `attractions`, `sage`, `farm` and `lake`. A new world feature of that kind is a small edit in both files today.
 
 ## How to add things
 
 - **A place**: one entry in `places` in `content.js`. Keep `sign` to 9 characters and any `wall`/`roof` override to `#rrggbb`.
-- **A kind of building**: four files today. `design.js` (add it to `KNOWN_KINDS` and the look rules), `layout.js` (the chimney rule, where `store` is special-cased), `buildings.js` (any trim, see `drawHouse`) and `ui.js` (its dialog class and body, see how `store` does it). An unknown kind is warned about and drawn as `work`. (A single `kinds` record per kind would make this one file; see the structural review notes below.)
+- **A kind of building**: four files today. `design.js` (add it to `KNOWN_KINDS` and the look rules), `layout.js` (`shapeStops`, where the chimney rule special-cases `store`), `buildings.js` (any trim, see `drawHouse`) and `ui.js` (its dialog class and body, see how `store` does it). An unknown kind is warned about and drawn as `work`. (A single `kinds` record per kind would make this one file; see the structural review notes below.)
 - **A roof style**: one case in `Town.roofs.halfWidth`, plus its height in `design.js`'s `ROOF_HEIGHT`.
 - **A creature species**: one row in `SPECIES` in `creatures.js`. A flying one needs an `L` colour for its wings.
 - **A playable character**: one row in `list` in `characters.js`, drawn by one of its four renderers (a person from an outfit, a creature species, a spirit palette, or a single sprite). The select screen lays out any number of cards; keep names short and the tagline under about 50 characters. A new person look needs a head (and maybe a body) in `people.js`, named by the outfit's `head`.
@@ -51,7 +52,7 @@ Static pixel-art portfolio game. Vanilla JS, no build step, no dependencies. Rea
 
 ## What is and isn't checked
 
-`node --check` on every file is the only automated check, and the layout stress test above is run by hand. Both are cheap; run them before every commit. There are no unit tests yet. The biggest functions (`Town.buildWorld` in `layout.js`, `plan` in `scenery.js`, the `ITEMS` table in `props.js`) are the ones that most need splitting into small steps before tests are worth writing.
+`node --check` on every file, the layout stress test above, and `node tools/fingerprint.js` are run by hand; all are cheap, so run them before every commit. The fingerprint prints a hash of the whole built world (geometry, collision, lights, trees, scenery) for the real town and several sizes: save its output before a refactor of `layout`, `scenery`, `design`, `lake` or `cliffs` and diff afterwards. Identical means no behaviour change. There are no unit tests yet. `Town.buildWorld` and `scenery.plan` are now pipelines of small functions; the `ITEMS` table in `props.js` is the biggest piece still to split.
 
 ## Conventions
 
